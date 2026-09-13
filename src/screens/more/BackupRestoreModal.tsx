@@ -30,7 +30,8 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   const [loadingExport, setLoadingExport] = useState(false);
   const [loadingZipExport, setLoadingZipExport] = useState(false);
   const [loadingImport, setLoadingImport] = useState(false);
-  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exportSuccessMessage, setExportSuccessMessage] = useState<string | null>(null);
+  const [exportErrorMessage, setExportErrorMessage] = useState<string | null>(null);
   const [parsedData, setParsedData] = useState<WorkspaceData | null>(null);
   const [previewSummary, setPreviewSummary] = useState<{
     tasksCount: number;
@@ -48,16 +49,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
   const handleExportJson = async () => {
     setLoadingExport(true);
-    setExportMessage(null);
+    setExportSuccessMessage(null);
+    setExportErrorMessage(null);
     try {
       const result = await exportData();
       if (result.success) {
-        setExportMessage(result.message || 'JSON backup generated successfully!');
+        setExportSuccessMessage(result.message || 'JSON backup generated successfully!');
       } else {
-        setExportMessage(result.error || 'Failed to generate backup');
+        setExportErrorMessage(result.error || 'Failed to generate backup');
       }
     } catch (e: any) {
-      setExportMessage(e?.message || 'Export error');
+      setExportErrorMessage(e?.message || 'Export error');
     } finally {
       setLoadingExport(false);
     }
@@ -65,16 +67,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
   const handleExportZip = async () => {
     setLoadingZipExport(true);
-    setExportMessage(null);
+    setExportSuccessMessage(null);
+    setExportErrorMessage(null);
     try {
       const result = await exportZipData();
       if (result.success) {
-        setExportMessage(result.message || 'Full ZIP backup archive created successfully!');
+        setExportSuccessMessage(result.message || 'Full ZIP backup archive created successfully!');
       } else {
-        setExportMessage(result.error || 'Failed to generate ZIP backup');
+        setExportErrorMessage(result.error || 'Failed to generate ZIP backup');
       }
     } catch (e: any) {
-      setExportMessage(e?.message || 'ZIP Export error');
+      setExportErrorMessage(e?.message || 'ZIP Export error');
     } finally {
       setLoadingZipExport(false);
     }
@@ -199,10 +202,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
           />
         </View>
 
-        {exportMessage && (
+        {exportSuccessMessage && (
           <View style={[styles.messageBox, { backgroundColor: colors.successBg, borderColor: colors.success }]}>
             <Ionicons name="checkmark-circle-outline" size={16} color={colors.success} />
-            <Text style={[styles.messageText, { color: colors.success }]}>{exportMessage}</Text>
+            <Text style={[styles.messageText, { color: colors.success }]}>{exportSuccessMessage}</Text>
+          </View>
+        )}
+
+        {exportErrorMessage && (
+          <View style={[styles.messageBox, { backgroundColor: colors.errorBg, borderColor: colors.error }]}>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.error} />
+            <Text style={[styles.messageText, { color: colors.error }]}>{exportErrorMessage}</Text>
           </View>
         )}
       </View>

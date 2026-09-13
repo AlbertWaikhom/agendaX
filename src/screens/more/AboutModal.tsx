@@ -27,30 +27,88 @@ export const AboutModal: React.FC<AboutModalProps> = ({ visible, onClose }) => {
           resizeMode="contain"
         />
         <Text style={[styles.tagline, { color: colors.primaryLight }]}>Plan. Track. Achieve.</Text>
-        <Text style={[styles.version, { color: colors.textMuted }]}>Version 1.02 • Production Release (SQLite Edition)</Text>
+        <Text style={[styles.version, { color: colors.textMuted }]}>Version 1.03 • Production Release (Dynamic Scenic & SQLite Edition)</Text>
+      </View>
+
+      {/* What's New in v1.03 */}
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: `${colors.primary}12`,
+            borderColor: colors.primary,
+          },
+        ]}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <Ionicons name="sparkles" size={20} color={colors.primaryLight} />
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>What's New in v1.03</Text>
+        </View>
+
+        <View style={styles.bulletRow}>
+          <Ionicons name="sunny-outline" size={16} color={colors.warning} />
+          <Text style={[styles.bulletText, { color: colors.textSecondary }]}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>Dynamic Scenic Header:</Text> Real-time landscape illustrations & quotes that adapt across Morning, Afternoon, Evening, and Night.
+          </Text>
+        </View>
+
+        <View style={styles.bulletRow}>
+          <Ionicons name="partly-sunny-outline" size={16} color={colors.accentCyan} />
+          <Text style={[styles.bulletText, { color: colors.textSecondary }]}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>Interactive Weather Pill:</Text> Live weather badge with interactive state cycling on tap.
+          </Text>
+        </View>
+
+        <View style={styles.bulletRow}>
+          <Ionicons name="cube-outline" size={16} color={colors.accentPurple} />
+          <Text style={[styles.bulletText, { color: colors.textSecondary }]}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>ReactBits Micro-Interactions:</Text> Spring physics feedback on Tasks, Events, Expenses mini-charts, and Alarms stat cards.
+          </Text>
+        </View>
+
+        <View style={styles.bulletRow}>
+          <Ionicons name="disc-outline" size={16} color={colors.primary} />
+          <Text style={[styles.bulletText, { color: colors.textSecondary }]}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>Daily Focus & Productivity:</Text> Target bullseye progress tracker with dynamic milestone motivations.
+          </Text>
+        </View>
+
+        <View style={styles.bulletRow}>
+          <Ionicons name="search-outline" size={16} color={colors.accentEmerald} />
+          <Text style={[styles.bulletText, { color: colors.textSecondary }]}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>Instant Quick Search:</Text> Live search modal across tasks, events, and notes directly from the home header.
+          </Text>
+        </View>
+
+        <View style={styles.bulletRow}>
+          <Ionicons name="shield-checkmark-outline" size={16} color={colors.success} />
+          <Text style={[styles.bulletText, { color: colors.textSecondary }]}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>SQLite Vault Auto-Recovery:</Text> Self-healing database connection probe resolving `prepareAsync` NullPointerExceptions and securing JSON/ZIP backups.
+          </Text>
+        </View>
       </View>
 
       <View
         style={[
           styles.card,
           {
-            backgroundColor: `${colors.primary}15`,
-            borderColor: colors.primary,
+            backgroundColor: `${colors.accentEmerald}15`,
+            borderColor: colors.accentEmerald,
           },
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          <Ionicons name="logo-android" size={22} color={colors.primaryLight} />
+          <Ionicons name="logo-android" size={22} color={colors.accentEmerald} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Offline Standalone APK</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Offline Standalone APK (v1.03)</Text>
             <Text style={{ fontSize: 11, color: colors.textMuted }}>Direct high-speed repository download (~90 MB)</Text>
           </View>
         </View>
 
         <Button
-          title="Download APK v1.01"
+          title="Download APK v1.03"
           icon="download-outline"
-          onPress={() => handleOpenLink('https://github.com/AlbertWaikhom/agendaX/releases/download/v1.01/agendaX-v1.01.apk')}
+          onPress={() => handleOpenLink('https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.03.apk')}
           style={{ marginTop: 6 }}
         />
       </View>

@@ -481,14 +481,14 @@ export const MoreScreen: React.FC = () => {
             <TouchableOpacity
               style={styles.menuItem}
               activeOpacity={0.7}
-              onPress={() => handleOpenLink('https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.02.apk')}
+              onPress={() => handleOpenLink('https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.03.apk')}
             >
               <View style={styles.menuItemLeft}>
                 <View style={[styles.menuIconBox, { backgroundColor: '#34D39920' }]}>
                   <Ionicons name="logo-android" size={18} color="#34D399" />
                 </View>
                 <View>
-                  <Text style={styles.menuTitle}>Download Standalone APK (v1.02)</Text>
+                  <Text style={styles.menuTitle}>Download Standalone APK (v1.03)</Text>
                   <Text style={styles.menuSubtitle}>100% Offline APK file (~90 MB direct link)</Text>
                 </View>
               </View>

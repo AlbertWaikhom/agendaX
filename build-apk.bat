@@ -4,7 +4,9 @@ echo   Building Standalone Offline AgendaX Release APK
 echo ===================================================
 REM Detect standard Java Development Kit (JDK 17+) if not already set
 if not defined JAVA_HOME (
-    if exist "%ProgramFiles%\Android\Android Studio\jbr" (
+    if exist "D:\software\Android-Studio\jbr" (
+        set "JAVA_HOME=D:\software\Android-Studio\jbr"
+    ) else if exist "%ProgramFiles%\Android\Android Studio\jbr" (
         set "JAVA_HOME=%ProgramFiles%\Android\Android Studio\jbr"
     ) else if exist "%ProgramFiles%\Java\jdk-17" (
         set "JAVA_HOME=%ProgramFiles%\Java\jdk-17"
@@ -22,9 +24,12 @@ cd android
 call gradlew.bat app:assembleRelease
 cd ..
 
+echo 3. Copying Standalone Release APK to root...
+copy /Y "android\app\build\outputs\apk\release\app-release.apk" "agendaX-v1.03.apk"
+
 echo ===================================================
 echo   BUILD COMPLETE!
 echo   Your offline standalone APK is ready at:
-echo   android\app\build\outputs\apk\release\app-release.apk
+echo   agendaX-v1.03.apk
 echo ===================================================
 pause

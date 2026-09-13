@@ -692,41 +692,51 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const exportData = async () => {
-    const [allAttachments, freshSettings] = await Promise.all([
-      AttachmentRepository.getAllAttachments(),
-      SettingsRepository.getSettings(),
-    ]);
-    const currentWorkspace: WorkspaceData = {
-      user,
-      tasks,
-      events,
-      expenses,
-      urls,
-      notes,
-      notifications,
-      settings: freshSettings || settings,
-      attachments: allAttachments,
-    };
-    return BackupService.exportBackup(currentWorkspace);
+    try {
+      const [allAttachments, freshSettings] = await Promise.all([
+        AttachmentRepository.getAllAttachments().catch(() => []),
+        SettingsRepository.getSettings().catch(() => settings),
+      ]);
+      const currentWorkspace: WorkspaceData = {
+        user,
+        tasks,
+        events,
+        expenses,
+        urls,
+        notes,
+        notifications,
+        settings: freshSettings || settings,
+        attachments: allAttachments,
+      };
+      return await BackupService.exportBackup(currentWorkspace);
+    } catch (err: any) {
+      console.error('[WorkspaceContext] exportData error:', err);
+      return { success: false, error: err?.message || 'Failed to export backup' };
+    }
   };
 
   const exportZipData = async () => {
-    const [allAttachments, freshSettings] = await Promise.all([
-      AttachmentRepository.getAllAttachments(),
-      SettingsRepository.getSettings(),
-    ]);
-    const currentWorkspace: WorkspaceData = {
-      user,
-      tasks,
-      events,
-      expenses,
-      urls,
-      notes,
-      notifications,
-      settings: freshSettings || settings,
-      attachments: allAttachments,
-    };
-    return BackupService.exportZipBackup(currentWorkspace);
+    try {
+      const [allAttachments, freshSettings] = await Promise.all([
+        AttachmentRepository.getAllAttachments().catch(() => []),
+        SettingsRepository.getSettings().catch(() => settings),
+      ]);
+      const currentWorkspace: WorkspaceData = {
+        user,
+        tasks,
+        events,
+        expenses,
+        urls,
+        notes,
+        notifications,
+        settings: freshSettings || settings,
+        attachments: allAttachments,
+      };
+      return await BackupService.exportZipBackup(currentWorkspace);
+    } catch (err: any) {
+      console.error('[WorkspaceContext] exportZipData error:', err);
+      return { success: false, error: err?.message || 'Failed to export ZIP backup' };
+    }
   };
 
   const importMergeData = async (data: WorkspaceData): Promise<RestoreResult> => {

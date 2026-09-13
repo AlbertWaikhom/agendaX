@@ -2,7 +2,7 @@
   "expo": {
     "name": "AgendaX",
     "slug": "agendax",
-    "version": "1.02",
+    "version": "1.03",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

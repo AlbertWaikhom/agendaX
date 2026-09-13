@@ -6,7 +6,7 @@
 
 ### **Next-Gen Liquid Glass Productivity, Expense & Security Manager**
 
-[![Download Android APK](https://img.shields.io/badge/📲_Download_Android_APK-v1.02_Release-34D399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.02.apk)
+[![Download Android APK](https://img.shields.io/badge/📲_Download_Android_APK-v1.03_Release-34D399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.03.apk)
 [![Latest Release](https://img.shields.io/github/v/release/AlbertWaikhom/agendaX?style=for-the-badge&color=818CF8&label=Latest%20Version)](https://github.com/AlbertWaikhom/agendaX/releases/latest)
 [![React Native](https://img.shields.io/badge/React%20Native-0.86.2-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactnative.dev/)
 [![Expo](https://img.shields.io/badge/Expo-v57.0-000020?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
@@ -41,12 +41,12 @@ Designed from the ground up as a **100% offline-first application**, AgendaX kee
 
 ## 📥 Download & Install APK
 
-Get the standalone **AgendaX Android Release APK (v1.02)** and install it directly on your Android phone **100% offline (no PC or Metro dev server required)**:
+Get the standalone **AgendaX Android Release APK (v1.03)** and install it directly on your Android phone **100% offline (no PC or Metro dev server required)**:
 
 <div align="center">
 
-### 🚀 [📲 Click Here to Download AgendaX v1.02 APK (Direct)](https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.02.apk)
-*(Standalone Signed Release: `agendaX-v1.02.apk` ~ 91.8 MB)*
+### 🚀 [📲 Click Here to Download AgendaX v1.03 APK (Direct)](https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.03.apk)
+*(Standalone Signed Release: `agendaX-v1.03.apk` ~ 90 MB)*
 
 Or alternate mirror: **[Download agendaX-v1.apk (Latest)](https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.apk)** | **[GitHub Releases Hub](https://github.com/AlbertWaikhom/agendaX/releases)**
 
@@ -54,11 +54,35 @@ Or alternate mirror: **[Download agendaX-v1.apk (Latest)](https://github.com/Alb
 
 ### 🛠️ Quick Installation Guide:
 1. **Download**: Tap the download link above directly on your Android phone.
-2. **Install**: Open `agendaX-v1.02.apk` in your device's notification tray or Downloads folder.
+2. **Install**: Open `agendaX-v1.03.apk` in your device's notification tray or Downloads folder.
 3. **Allow Permission**: If prompted with *"Install unknown apps"*, tap **Settings** → toggle **Allow from this source**.
 4. **Launch**: Open **AgendaX** and experience next-gen liquid productivity!
 
 > **System Compatibility**: Android 8.0 (Oreo) to Android 15+ (API levels 24 to 36).
+
+---
+
+## 🌟 What's New in Version 1.03 (Scenic & Vault Resilience Update)
+
+### 1. 🌄 Dynamic Time-of-Day Scenic Dashboard Header
+- **Context-Aware Visual Atmosphere**: Real-time landscape illustrations automatically morph across **Morning** (sunrise & misty mountains), **Afternoon** (vibrant skies & daylight peaks), **Evening** (warm sunset reflection over lake), and **Night** (tranquil moonlit lake under starry skies).
+- **Curated Motivational Quotes**: Dynamic greetings ("Good Morning", "Good Afternoon", "Good Evening", "Good Night") paired with ambient quotes tailored to the hour.
+- **Interactive Weather Pill**: Live weather badge showing real-time temperature, condition icon, and interactive weather status cycling on tap.
+
+### 2. ⚡ ReactBits Micro-Interactions & Spring Physics
+- **Haptic Tactile Stat Cards**: 4 pastel stat cards (*Tasks*, *Events*, *Monthly Spend* with mini bar chart, *Alarms*) powered by spring physics scale-down micro-animations on touch.
+- **GSAP-Inspired Staggered Entrances**: Smooth sequenced element introductions on tab focus and deceleration physics scroll.
+
+### 3. 🎯 Bullseye Daily Focus & Productivity Card
+- Dynamic daily target completion counter with animated progress bar and milestone motivations (*"Over halfway there"*, *"Great Progress!"*).
+
+### 4. 🔍 Instant In-Memory Quick Search Modal
+- Search tasks, calendar events, and notes in real-time directly from the header search button without leaving the dashboard.
+
+### 5. 🛡️ SQLite Backup Vault Auto-Recovery (Critical Fix)
+- **Self-Healing Connection Health Check**: Implemented an active connection probe (`SELECT 1;`) inside `Database.getDatabaseAsync()` that detects stale/released JNI native handles and automatically re-opens the SQLite database. Resolves the `NativeDatabase.prepareAsync` NullPointerException.
+- **Resilient Attachment Storage**: Wrapped `AttachmentRepository` operations in safe fallbacks to protect offline backup exports.
+- **Accurate Status Feedback**: Redesigned modal feedback to clearly distinguish verified backup shares from errors.
 
 ---
 

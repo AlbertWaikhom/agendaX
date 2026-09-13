@@ -3,50 +3,60 @@ import { AttachmentItem, AttachmentParentType } from '../../types';
 
 export const AttachmentRepository = {
   async getAttachmentsByParent(parentType: AttachmentParentType, parentId: string): Promise<AttachmentItem[]> {
-    const db = await Database.getDatabaseAsync();
-    const rows = await db.getAllAsync<any>(
-      `SELECT id, parent_type, parent_id, file_name, stored_file_name, relative_path,
-              mime_type, file_size, is_encrypted, created_at
-       FROM attachments
-       WHERE parent_type = ? AND parent_id = ?
-       ORDER BY created_at ASC;`,
-      [parentType, parentId]
-    );
+    try {
+      const db = await Database.getDatabaseAsync();
+      const rows = await db.getAllAsync<any>(
+        `SELECT id, parent_type, parent_id, file_name, stored_file_name, relative_path,
+                mime_type, file_size, is_encrypted, created_at
+         FROM attachments
+         WHERE parent_type = ? AND parent_id = ?
+         ORDER BY created_at ASC;`,
+        [parentType, parentId]
+      );
 
-    return rows.map(r => ({
-      id: r.id,
-      parentType: r.parent_type,
-      parentId: r.parent_id,
-      fileName: r.file_name,
-      storedFileName: r.stored_file_name,
-      relativePath: r.relative_path,
-      mimeType: r.mime_type,
-      fileSize: Number(r.file_size) || 0,
-      isEncrypted: Boolean(r.is_encrypted),
-      createdAt: r.created_at,
-    }));
+      return rows.map(r => ({
+        id: r.id,
+        parentType: r.parent_type,
+        parentId: r.parent_id,
+        fileName: r.file_name,
+        storedFileName: r.stored_file_name,
+        relativePath: r.relative_path,
+        mimeType: r.mime_type,
+        fileSize: Number(r.file_size) || 0,
+        isEncrypted: Boolean(r.is_encrypted),
+        createdAt: r.created_at,
+      }));
+    } catch (e) {
+      console.warn('[AttachmentRepository] getAttachmentsByParent warning:', e);
+      return [];
+    }
   },
 
   async getAllAttachments(): Promise<AttachmentItem[]> {
-    const db = await Database.getDatabaseAsync();
-    const rows = await db.getAllAsync<any>(
-      `SELECT id, parent_type, parent_id, file_name, stored_file_name, relative_path,
-              mime_type, file_size, is_encrypted, created_at
-       FROM attachments ORDER BY created_at DESC;`
-    );
+    try {
+      const db = await Database.getDatabaseAsync();
+      const rows = await db.getAllAsync<any>(
+        `SELECT id, parent_type, parent_id, file_name, stored_file_name, relative_path,
+                mime_type, file_size, is_encrypted, created_at
+         FROM attachments ORDER BY created_at DESC;`
+      );
 
-    return rows.map(r => ({
-      id: r.id,
-      parentType: r.parent_type,
-      parentId: r.parent_id,
-      fileName: r.file_name,
-      storedFileName: r.stored_file_name,
-      relativePath: r.relative_path,
-      mimeType: r.mime_type,
-      fileSize: Number(r.file_size) || 0,
-      isEncrypted: Boolean(r.is_encrypted),
-      createdAt: r.created_at,
-    }));
+      return rows.map(r => ({
+        id: r.id,
+        parentType: r.parent_type,
+        parentId: r.parent_id,
+        fileName: r.file_name,
+        storedFileName: r.stored_file_name,
+        relativePath: r.relative_path,
+        mimeType: r.mime_type,
+        fileSize: Number(r.file_size) || 0,
+        isEncrypted: Boolean(r.is_encrypted),
+        createdAt: r.created_at,
+      }));
+    } catch (e) {
+      console.warn('[AttachmentRepository] getAllAttachments warning:', e);
+      return [];
+    }
   },
 
   async insertAttachment(item: AttachmentItem): Promise<void> {

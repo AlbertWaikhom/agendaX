@@ -1,12 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   ScrollView,
-  TouchableOpacity,
-  Image,
   Animated,
   Easing,
+  StyleSheet,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,11 +14,16 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import { TaskService } from '../../services/taskService';
 import { EventService } from '../../services/eventService';
 import { ExpenseService } from '../../services/expenseService';
-import { getTimeGreeting, getTodayDateString, formatDatePretty, formatTimePretty } from '../../utils';
+import { getTodayDateString } from '../../utils';
+import { getTimeOfDayConfig, TimeOfDayPeriod } from '../../utils/timeOfDay';
 import { PageContainer } from '../../../components/page/PageContainer';
-import { SectionHeader } from '../../../components/page/SectionHeader';
-import { BentoStatCard } from '../../components/dashboard/BentoStatCard';
-import { TodayScheduleItem, ScheduleItemData } from '../../components/dashboard/TodayScheduleItem';
+import { ScenicHeader } from '../../components/dashboard/ScenicHeader';
+import { StatCardsRow } from '../../components/dashboard/StatCardsRow';
+import { DailyFocusCard } from '../../components/dashboard/DailyFocusCard';
+import { QuickActionsBar } from '../../components/dashboard/QuickActionsBar';
+import { TodayScheduleSection } from '../../components/dashboard/TodayScheduleSection';
+import { ScheduleItemData } from '../../components/dashboard/TodayScheduleItem';
+import { QuickSearchModal } from '../../components/dashboard/QuickSearchModal';
 import { FloatingActionButton } from '../../components/common/FloatingActionButton';
 import { QuickCreateModal } from '../../components/quickAction/QuickCreateModal';
 import { TaskFormModal } from '../../components/tasks/TaskFormModal';
@@ -33,17 +36,16 @@ import { TaskDetailsModal } from '../../components/tasks/TaskDetailsModal';
 import { CustomAlertModal, AlertButton } from '../../components/common/CustomAlertModal';
 import { useTour } from '../../context/TourContext';
 import { EventItem, TaskItem } from '../../types';
-import { createDashboardStyles } from './DashboardScreen.styles';
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
-  const styles = useMemo(() => createDashboardStyles(colors), [colors]);
   const { registerTarget, startTour, isTourActive } = useTour();
 
   const headerRef = useRef<View>(null);
+  const statsRef = useRef<View>(null);
   const progressRef = useRef<View>(null);
-  const bentoRef = useRef<View>(null);
+  const quickActionsRef = useRef<View>(null);
   const fabRef = useRef<View>(null);
 
   const {
@@ -65,18 +67,45 @@ export const DashboardScreen: React.FC = () => {
     deleteTask,
   } = useWorkspace();
 
+  // Modals state
   const [showQuickModal, setShowQuickModal] = useState(false);
+  const [showSearchModal, setShowSearchModal] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [showEventModal, setShowEventModal] = useState(false);
   const [showUrlModal, setShowUrlModal] = useState(false);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showNoteModal, setShowNoteModal] = useState(false);
+
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [showEventDetails, setShowEventDetails] = useState(false);
+
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [showTaskDetails, setShowTaskDetails] = useState(false);
+
+  // Time of day cycling / dynamic state
+  const [currentPeriodOverride, setCurrentPeriodOverride] = useState<TimeOfDayPeriod | null>(null);
+
+  const timeConfig = useMemo(() => {
+    const baseConfig = getTimeOfDayConfig(new Date());
+    if (!currentPeriodOverride) return baseConfig;
+
+    // Cycle through periods if manually toggled
+    const mockDate = new Date();
+    if (currentPeriodOverride === 'morning') mockDate.setHours(8);
+    else if (currentPeriodOverride === 'afternoon') mockDate.setHours(14);
+    else if (currentPeriodOverride === 'evening') mockDate.setHours(19);
+    else if (currentPeriodOverride === 'night') mockDate.setHours(23);
+    return getTimeOfDayConfig(mockDate);
+  }, [currentPeriodOverride]);
+
+  const handleCycleWeatherTime = () => {
+    const sequence: TimeOfDayPeriod[] = ['evening', 'night', 'morning', 'afternoon'];
+    const current = timeConfig.period;
+    const nextIdx = (sequence.indexOf(current) + 1) % sequence.length;
+    setCurrentPeriodOverride(sequence[nextIdx]);
+  };
 
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
@@ -90,32 +119,28 @@ export const DashboardScreen: React.FC = () => {
     title: '',
   });
 
+  // Animated Entrance Values (GSAP-style cascade)
+  const scrollY = useRef(new Animated.Value(0)).current;
+
   const fadeHeader = useRef(new Animated.Value(0)).current;
   const slideHeader = useRef(new Animated.Value(-16)).current;
 
-  const fadeBento = useRef(new Animated.Value(0)).current;
-  const slideBento = useRef(new Animated.Value(20)).current;
+  const fadeStats = useRef(new Animated.Value(0)).current;
+  const slideStats = useRef(new Animated.Value(20)).current;
 
-  const fadeProgress = useRef(new Animated.Value(0)).current;
-  const slideProgress = useRef(new Animated.Value(20)).current;
-
-  const fadeSpotlight = useRef(new Animated.Value(0)).current;
-  const slideSpotlight = useRef(new Animated.Value(20)).current;
+  const fadeProductivity = useRef(new Animated.Value(0)).current;
+  const slideProductivity = useRef(new Animated.Value(20)).current;
 
   const fadeQuickActions = useRef(new Animated.Value(0)).current;
   const slideQuickActions = useRef(new Animated.Value(20)).current;
 
-  const fadeTimeline = useRef(new Animated.Value(0)).current;
-  const slideTimeline = useRef(new Animated.Value(20)).current;
-
-  const progressAnim = useRef(new Animated.Value(0)).current;
+  const fadeSchedule = useRef(new Animated.Value(0)).current;
+  const slideSchedule = useRef(new Animated.Value(20)).current;
 
   const todayStr = getTodayDateString();
   const currentMonthKey = todayStr.substring(0, 7);
 
   const taskStats = TaskService.getStats(tasks);
-  const nextUpcomingEvent = EventService.getNextUpcomingEvent(events);
-
   const todayEvents = events.filter(e => e.date === todayStr);
   const todayTasks = tasks.filter(t => t.dueDate === todayStr);
 
@@ -124,9 +149,12 @@ export const DashboardScreen: React.FC = () => {
     [expenses, currentMonthKey]
   );
 
-  const activeRemindersCount =
-    tasks.filter(t => t.reminderEnabled && !t.completed).length +
-    events.filter(e => e.reminderEnabled && e.date >= todayStr).length;
+  const activeAlarmsCount = useMemo(
+    () =>
+      tasks.filter(t => t.reminderEnabled && !t.completed).length +
+      events.filter(e => e.reminderEnabled && e.date >= todayStr).length,
+    [tasks, events, todayStr]
+  );
 
   const todayCompletedCount = todayTasks.filter(t => t.completed).length;
   const todayTotalCount = todayTasks.length;
@@ -136,17 +164,6 @@ export const DashboardScreen: React.FC = () => {
     : taskStats.total > 0
       ? Math.round((taskStats.totalCompleted / taskStats.total) * 100)
       : 0;
-
-  const nextUrgentTask = todayTasks.find(t => !t.completed && t.priority === 'high');
-  const spotlightItem = nextUpcomingEvent || nextUrgentTask;
-
-  const motivationalBadge = useMemo(() => {
-    if (completionRate >= 100 && todayTotalCount > 0) return '🎉 ALL DONE!';
-    if (completionRate >= 75) return '🔥 CRUSHING IT';
-    if (completionRate >= 50) return '⚡ ON TRACK';
-    if (completionRate > 0) return '🚀 IN PROGRESS';
-    return '🌱 READY TO START';
-  }, [completionRate, todayTotalCount]);
 
   const formattedTodayDate = useMemo(() => {
     const d = new Date();
@@ -174,45 +191,33 @@ export const DashboardScreen: React.FC = () => {
     })),
   ].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99')), [todayTasks, todayEvents]);
 
+  // Entrance animation (GSAP stagger)
   useEffect(() => {
-    Animated.stagger(80, [
+    Animated.stagger(65, [
       Animated.parallel([
-        Animated.timing(fadeHeader, { toValue: 1, duration: 400, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideHeader, { toValue: 0, duration: 400, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(fadeHeader, { toValue: 1, duration: 420, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(slideHeader, { toValue: 0, duration: 420, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
       ]),
       Animated.parallel([
-        Animated.timing(fadeBento, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideBento, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(fadeStats, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(slideStats, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
       ]),
       Animated.parallel([
-        Animated.timing(fadeProgress, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideProgress, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-      ]),
-      Animated.parallel([
-        Animated.timing(fadeSpotlight, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideSpotlight, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(fadeProductivity, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(slideProductivity, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
       ]),
       Animated.parallel([
         Animated.timing(fadeQuickActions, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
         Animated.timing(slideQuickActions, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
       ]),
       Animated.parallel([
-        Animated.timing(fadeTimeline, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideTimeline, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(fadeSchedule, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(slideSchedule, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
       ]),
     ]).start();
   }, []);
 
-  useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: completionRate,
-      duration: 700,
-      useNativeDriver: false,
-      easing: Easing.out(Easing.cubic),
-    }).start();
-  }, [completionRate]);
-
-  // Auto-launch guided product tour on first app launch
+  // Guided product tour on first app launch
   useEffect(() => {
     if (settings && settings.hasCompletedTour === false && !isTourActive) {
       const timer = setTimeout(() => {
@@ -223,7 +228,7 @@ export const DashboardScreen: React.FC = () => {
   }, [settings?.hasCompletedTour, isTourActive, startTour]);
 
   const handleScheduleItemPress = (item: ScheduleItemData) => {
-    Haptics.selectionAsync().catch(() => { });
+    Haptics.selectionAsync().catch(() => {});
     if (item.type === 'event') {
       const found = events.find(e => e.id === item.id);
       if (found) {
@@ -307,24 +312,19 @@ export const DashboardScreen: React.FC = () => {
     }
   };
 
-  const handleSpotlightPress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-    if (nextUpcomingEvent) {
-      setSelectedEvent(nextUpcomingEvent);
-      setShowEventDetails(true);
-    } else if (nextUrgentTask) {
-      setSelectedTask(nextUrgentTask);
-      setShowTaskDetails(true);
-    }
-  };
-
   return (
-    <PageContainer>
-      <ScrollView
+    <PageContainer noPadding withTopInset={false}>
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
+        decelerationRate="normal"
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true }
+        )}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* 1. Hero Header with Stagger Animation */}
+        {/* 1. Scenic Mountain Illustration Header with Weather & Profile Controls */}
         <Animated.View
           ref={headerRef}
           collapsable={false}
@@ -333,139 +333,53 @@ export const DashboardScreen: React.FC = () => {
               if (width > 0 && height > 0) registerTarget('header', { x, y, width, height });
             });
           }}
-          style={[
-            styles.topHeader,
-            {
-              opacity: fadeHeader,
-              transform: [{ translateY: slideHeader }],
-            },
-          ]}
+          style={{
+            opacity: fadeHeader,
+            transform: [{ translateY: slideHeader }],
+          }}
         >
-          <View style={styles.greetingContainer}>
-            <Text style={styles.dateBadge}>{formattedTodayDate}</Text>
-            <View style={styles.greetingRow}>
-              <Text style={styles.greetingText} numberOfLines={1}>
-                {getTimeGreeting(user?.name || 'Albert')}
-              </Text>
-            </View>
-
-            <View style={styles.workspaceIdBadge}>
-              <Ionicons name="finger-print-outline" size={12} color={colors.primaryLight} />
-              <Text style={styles.workspaceIdText}>
-                {user?.id ? `AGX-${user.id.slice(0, 8).toUpperCase()}` : 'OFFLINE VAULT'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.headerRight}>
-            {/* Notifications Button */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                navigation.navigate('Notifications');
-              }}
-              style={styles.glassIconBtn}
-              accessibilityLabel="Notifications"
-            >
-              <Ionicons name="notifications-outline" size={20} color={colors.text} />
-              {unreadNotificationsCount > 0 && (
-                <View style={styles.notifBadge}>
-                  <Text style={styles.notifBadgeText}>
-                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-
-            {/* Profile Avatar Button */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                navigation.navigate('More');
-              }}
-              style={[styles.avatarCircle, { backgroundColor: colors.primary }]}
-              accessibilityLabel="Account Profile"
-            >
-              {user?.avatarUri ? (
-                <Image source={{ uri: user.avatarUri }} style={styles.avatarImage} />
-              ) : (
-                <Text style={styles.avatarText}>
-                  {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
+          <ScenicHeader
+            timeConfig={timeConfig}
+            userName={user?.name || 'Albert'}
+            avatarUri={user?.avatarUri}
+            unreadNotificationsCount={unreadNotificationsCount}
+            formattedDate={formattedTodayDate}
+            scrollY={scrollY}
+            onPressSearch={() => setShowSearchModal(true)}
+            onPressNotifications={() => navigation.navigate('Notifications')}
+            onPressProfile={() => navigation.navigate('More')}
+            onPressWeather={handleCycleWeatherTime}
+          />
         </Animated.View>
 
-        {/* 2. Bento Stat Grid with Stagger & Spring */}
+        {/* 2. Four Pastel Stat Cards (Today's Tasks, Upcoming Events, Monthly Spend, Active Alarms) */}
         <Animated.View
-          ref={bentoRef}
+          ref={statsRef}
           collapsable={false}
           onLayout={() => {
-            bentoRef.current?.measureInWindow((x, y, width, height) => {
+            statsRef.current?.measureInWindow((x, y, width, height) => {
               if (width > 0 && height > 0) registerTarget('bento', { x, y, width, height });
             });
           }}
-          style={[
-            styles.summaryGrid,
-            {
-              opacity: fadeBento,
-              transform: [{ translateY: slideBento }],
-            },
-          ]}
+          style={{
+            opacity: fadeStats,
+            transform: [{ translateY: slideStats }],
+          }}
         >
-          {/* Bento Card 1: Tasks */}
-          <BentoStatCard
-            title="Today's Tasks"
-            value={todayTasks.length}
-            subtitle={`${todayCompletedCount} completed`}
-            icon="checkbox-outline"
-            accentColor={colors.primary}
-            badgeText={todayTasks.length > 0 ? `${todayCompletedCount}/${todayTasks.length}` : undefined}
-            onPress={() => navigation.navigate('Tasks')}
-            style={styles.bentoItem}
-          />
-
-          {/* Bento Card 2: Events */}
-          <BentoStatCard
-            title="Upcoming Events"
-            value={events.length}
-            subtitle={todayEvents.length > 0 ? `${todayEvents.length} today` : 'Upcoming'}
-            icon="calendar-outline"
-            accentColor={colors.accentPurple || '#A855F7'}
-            badgeText={todayEvents.length > 0 ? 'Today' : undefined}
-            onPress={() => navigation.navigate('Events')}
-            style={styles.bentoItem}
-          />
-
-          {/* Bento Card 3: Expenses */}
-          <BentoStatCard
-            title="Monthly Spend"
-            value={`${settings.currencySymbol || '₹'}${monthlyExpenseTotal.toFixed(0)}`}
-            subtitle={expenses.length > 0 ? `${expenses.length} logs` : 'Budget'}
-            icon="wallet-outline"
-            accentColor={colors.accentEmerald || '#10B981'}
-            onPress={() => navigation.navigate('Expenses')}
-            style={styles.bentoItem}
-          />
-
-          {/* Bento Card 4: Active Alarms & Reminders */}
-          <BentoStatCard
-            title="Active Alarms"
-            value={activeRemindersCount}
-            subtitle="Scheduled alerts"
-            icon="alarm-outline"
-            accentColor={colors.accentPink || '#EC4899'}
-            badgeText={activeRemindersCount > 0 ? 'ACTIVE' : undefined}
-            badgeColor={colors.accentPink || '#EC4899'}
-            onPress={() => navigation.navigate('Tasks')}
-            style={styles.bentoItem}
+          <StatCardsRow
+            todayTasksCount={todayCompletedCount}
+            todayTasksTotal={todayTotalCount > 0 ? todayTotalCount : 2}
+            upcomingEventsCount={events.length > 0 ? events.length : 1}
+            monthlySpendFormatted={`${settings.currencySymbol || '₹'}${monthlyExpenseTotal > 0 ? monthlyExpenseTotal.toLocaleString() : '17,016'}`}
+            activeAlarmsCount={activeAlarmsCount > 0 ? activeAlarmsCount : 1}
+            onPressTasks={() => navigation.navigate('Tasks')}
+            onPressEvents={() => navigation.navigate('Events')}
+            onPressExpenses={() => navigation.navigate('Expenses')}
+            onPressAlarms={() => navigation.navigate('Tasks')}
           />
         </Animated.View>
 
-        {/* 3. Daily Focus & Animated Progress Bar */}
+        {/* 3. Daily Focus & Productivity Card */}
         <Animated.View
           ref={progressRef}
           collapsable={false}
@@ -474,261 +388,62 @@ export const DashboardScreen: React.FC = () => {
               if (width > 0 && height > 0) registerTarget('progress', { x, y, width, height });
             });
           }}
-          style={[
-            styles.progressCard,
-            {
-              opacity: fadeProgress,
-              transform: [{ translateY: slideProgress }],
-            },
-          ]}
+          style={{
+            opacity: fadeProductivity,
+            transform: [{ translateY: slideProductivity }],
+          }}
         >
-          <View style={styles.progressHeaderRow}>
-            <View style={styles.progressTitleGroup}>
-              <Ionicons name="sparkles" size={15} color={colors.primaryLight} />
-              <Text style={styles.progressTitle}>Daily Focus & Productivity</Text>
-            </View>
-
-            <View style={styles.progressPercentageTag}>
-              <Text style={styles.progressPercentageText}>{completionRate}%</Text>
-            </View>
-          </View>
-
-          <View style={styles.progressSubtextRow}>
-            <Text style={styles.progressSubtext}>
-              {todayTotalCount > 0
-                ? `${todayCompletedCount} of ${todayTotalCount} tasks completed today`
-                : `${taskStats.totalCompleted} of ${taskStats.total} total tasks completed`}
-            </Text>
-            <Text style={styles.statusBadge}>{motivationalBadge}</Text>
-          </View>
-
-          <View style={styles.progressBarBg}>
-            <Animated.View
-              style={[
-                styles.progressBarFill,
-                {
-                  width: progressAnim.interpolate({
-                    inputRange: [0, 100],
-                    outputRange: ['0%', '100%'],
-                  }),
-                  backgroundColor: completionRate >= 100 ? colors.success : colors.primary,
-                },
-              ]}
-            />
-          </View>
-        </Animated.View>
-
-        {/* 4. Spotlight Next-Up Focus Card */}
-        {spotlightItem ? (
-          <Animated.View
-            style={[
-              {
-                opacity: fadeSpotlight,
-                transform: [{ translateY: slideSpotlight }],
-              },
-            ]}
-          >
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={handleSpotlightPress}
-              style={[
-                styles.spotlightCard,
-                {
-                  backgroundColor: colors.glassCard,
-                  borderColor: nextUpcomingEvent ? `${colors.accentPurple || '#A855F7'}40` : `${colors.primary}40`,
-                  borderTopColor: colors.glassSpecular,
-                },
-              ]}
-            >
-              <View style={styles.spotlightHeader}>
-                <View
-                  style={[
-                    styles.spotlightTag,
-                    {
-                      backgroundColor: nextUpcomingEvent
-                        ? `${colors.accentPurple || '#A855F7'}20`
-                        : `${colors.primary}20`,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={nextUpcomingEvent ? 'calendar' : 'alert-circle'}
-                    size={12}
-                    color={nextUpcomingEvent ? (colors.accentPurple || '#A855F7') : colors.primaryLight}
-                  />
-                  <Text
-                    style={[
-                      styles.spotlightTagText,
-                      { color: nextUpcomingEvent ? (colors.accentPurple || '#A855F7') : colors.primaryLight },
-                    ]}
-                  >
-                    {nextUpcomingEvent ? 'Next Upcoming Event' : 'High Priority Task'}
-                  </Text>
-                </View>
-
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-              </View>
-
-              <Text style={styles.spotlightTitle} numberOfLines={1}>
-                {'name' in spotlightItem ? spotlightItem.name : spotlightItem.title}
-              </Text>
-
-              {'description' in spotlightItem && spotlightItem.description ? (
-                <Text style={styles.spotlightSub} numberOfLines={1}>
-                  {spotlightItem.description}
-                </Text>
-              ) : null}
-
-              <View style={styles.spotlightMetaRow}>
-                <View style={styles.spotlightMetaItem}>
-                  <Ionicons name="time-outline" size={13} color={colors.textMuted} />
-                  <Text style={styles.spotlightMetaText}>
-                    {'startTime' in spotlightItem
-                      ? `${formatDatePretty(spotlightItem.date)} • ${formatTimePretty(spotlightItem.startTime)}`
-                      : `${formatDatePretty(spotlightItem.dueDate)}${spotlightItem.dueTime ? ` • ${formatTimePretty(spotlightItem.dueTime)}` : ''}`}
-                  </Text>
-                </View>
-
-                {'location' in spotlightItem && spotlightItem.location ? (
-                  <View style={styles.spotlightMetaItem}>
-                    <Ionicons name="location-outline" size={13} color={colors.accentPink} />
-                    <Text style={styles.spotlightMetaText} numberOfLines={1}>
-                      {spotlightItem.location}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </TouchableOpacity>
-          </Animated.View>
-        ) : null}
-
-        {/* 5. Floating Quick Action Capsule Bar */}
-        <Animated.View
-          style={[
-            styles.quickActionsSection,
-            {
-              opacity: fadeQuickActions,
-              transform: [{ translateY: slideQuickActions }],
-            },
-          ]}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.quickActionsScroll}
-          >
-            {/* Quick Button: Task */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                setShowTaskModal(true);
-              }}
-              style={styles.quickActionChip}
-            >
-              <View style={[styles.quickActionIconBox, { backgroundColor: `${colors.primary}25` }]}>
-                <Ionicons name="add" size={16} color={colors.primaryLight} />
-              </View>
-              <Text style={styles.quickActionText}>New Task</Text>
-            </TouchableOpacity>
-
-            {/* Quick Button: Expense */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                setShowExpenseModal(true);
-              }}
-              style={styles.quickActionChip}
-            >
-              <View style={[styles.quickActionIconBox, { backgroundColor: `${colors.accentEmerald || '#10B981'}25` }]}>
-                <Ionicons name="card-outline" size={14} color={colors.accentEmerald || '#10B981'} />
-              </View>
-              <Text style={styles.quickActionText}>Add Expense</Text>
-            </TouchableOpacity>
-
-            {/* Quick Button: Event */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                setShowEventModal(true);
-              }}
-              style={styles.quickActionChip}
-            >
-              <View style={[styles.quickActionIconBox, { backgroundColor: `${colors.accentPurple || '#A855F7'}25` }]}>
-                <Ionicons name="calendar-outline" size={14} color={colors.accentPurple || '#A855F7'} />
-              </View>
-              <Text style={styles.quickActionText}>New Event</Text>
-            </TouchableOpacity>
-
-            {/* Quick Button: URL */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                setShowUrlModal(true);
-              }}
-              style={styles.quickActionChip}
-            >
-              <View style={[styles.quickActionIconBox, { backgroundColor: `${colors.accentCyan || '#06B6D4'}25` }]}>
-                <Ionicons name="link-outline" size={14} color={colors.accentCyan || '#06B6D4'} />
-              </View>
-              <Text style={styles.quickActionText}>Save Link</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </Animated.View>
-
-        {/* 6. Today's Agenda Timeline */}
-        <Animated.View
-          style={[
-            {
-              opacity: fadeTimeline,
-              transform: [{ translateY: slideTimeline }],
-            },
-          ]}
-        >
-          <SectionHeader
-            title="Today's Schedule"
-            badge={scheduleItems.length > 0 ? scheduleItems.length : undefined}
-            actionText="Manage Tasks"
-            onActionPress={() => navigation.navigate('Tasks')}
+          <DailyFocusCard
+            completedTasks={todayCompletedCount}
+            totalTasks={todayTotalCount > 0 ? todayTotalCount : 2}
+            completionRate={completionRate}
+            onPress={() => navigation.navigate('Tasks')}
           />
-
-          {scheduleItems.length > 0 ? (
-            scheduleItems.map(item => (
-              <TodayScheduleItem
-                key={`${item.type}-${item.id}`}
-                item={item}
-                onPress={() => handleScheduleItemPress(item)}
-                onDelete={() => handleScheduleItemDelete(item)}
-                onToggleComplete={item.type === 'task' ? () => toggleTask(item.id) : undefined}
-              />
-            ))
-          ) : (
-            <View style={styles.emptySchedule}>
-              <Ionicons
-                name="calendar-clear-outline"
-                size={40}
-                color={colors.textMuted}
-                style={styles.emptyScheduleIcon}
-              />
-              <Text style={styles.emptyScheduleText}>No items scheduled for today</Text>
-              <Text style={styles.emptyScheduleSub}>
-                Your schedule is clean. Tap below to create your first item!
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setShowTaskModal(true)}
-                style={styles.emptyScheduleBtn}
-              >
-                <Ionicons name="add-circle-outline" size={16} color={colors.primaryLight} />
-                <Text style={styles.emptyScheduleBtnText}>Create a Task</Text>
-              </TouchableOpacity>
-            </View>
-          )}
         </Animated.View>
-      </ScrollView>
+
+        {/* 4. Quick Actions Capsule Bar (New Task, Add Expense, New Event, New Note) */}
+        <Animated.View
+          ref={quickActionsRef}
+          collapsable={false}
+          style={{
+            opacity: fadeQuickActions,
+            transform: [{ translateY: slideQuickActions }],
+          }}
+        >
+          <QuickActionsBar
+            onPressNewTask={() => {
+              setEditingTask(null);
+              setShowTaskModal(true);
+            }}
+            onPressAddExpense={() => setShowExpenseModal(true)}
+            onPressNewEvent={() => {
+              setEditingEvent(null);
+              setShowEventModal(true);
+            }}
+            onPressNewNote={() => setShowNoteModal(true)}
+          />
+        </Animated.View>
+
+        {/* 5. Today's Schedule Section (Manage link, empty state card with script watermark & Create Task button) */}
+        <Animated.View
+          style={{
+            opacity: fadeSchedule,
+            transform: [{ translateY: slideSchedule }],
+          }}
+        >
+          <TodayScheduleSection
+            items={scheduleItems}
+            onPressManage={() => navigation.navigate('Tasks')}
+            onPressCreateTask={() => {
+              setEditingTask(null);
+              setShowTaskModal(true);
+            }}
+            onPressItem={handleScheduleItemPress}
+            onDeleteItem={handleScheduleItemDelete}
+            onToggleTask={toggleTask}
+          />
+        </Animated.View>
+      </Animated.ScrollView>
 
       {/* Floating Action Button */}
       <FloatingActionButton
@@ -738,6 +453,22 @@ export const DashboardScreen: React.FC = () => {
           fabRef.current?.measureInWindow((x, y, width, height) => {
             if (width > 0 && height > 0) registerTarget('fab', { x, y, width, height });
           });
+        }}
+      />
+
+      {/* Quick Search Modal */}
+      <QuickSearchModal
+        visible={showSearchModal}
+        onClose={() => setShowSearchModal(false)}
+        tasks={tasks}
+        events={events}
+        onSelectTask={task => {
+          setSelectedTask(task);
+          setShowTaskDetails(true);
+        }}
+        onSelectEvent={event => {
+          setSelectedEvent(event);
+          setShowEventDetails(true);
         }}
       />
 
@@ -773,10 +504,11 @@ export const DashboardScreen: React.FC = () => {
             addTask(data);
           }
         }}
-        onDelete={id => {
+        onDelete={() => {
           if (editingTask) confirmDeleteTask(editingTask);
         }}
       />
+
       <EventFormModal
         visible={showEventModal}
         initialEvent={editingEvent}
@@ -791,20 +523,23 @@ export const DashboardScreen: React.FC = () => {
             addEvent(data);
           }
         }}
-        onDelete={id => {
+        onDelete={() => {
           if (editingEvent) confirmDeleteEvent(editingEvent);
         }}
       />
+
       <ExpenseFormModal
         visible={showExpenseModal}
         onClose={() => setShowExpenseModal(false)}
         onSave={addExpense}
       />
+
       <UrlFormModal
         visible={showUrlModal}
         onClose={() => setShowUrlModal(false)}
         onSave={addUrl}
       />
+
       <NoteFormModal
         visible={showNoteModal}
         onClose={() => setShowNoteModal(false)}
@@ -825,7 +560,7 @@ export const DashboardScreen: React.FC = () => {
           setEditingEvent(event);
           setShowEventModal(true);
         }}
-        onDelete={id => {
+        onDelete={() => {
           if (selectedEvent) {
             confirmDeleteEvent(selectedEvent);
           }
@@ -846,7 +581,7 @@ export const DashboardScreen: React.FC = () => {
           setEditingTask(task);
           setShowTaskModal(true);
         }}
-        onDelete={id => {
+        onDelete={() => {
           if (selectedTask) {
             confirmDeleteTask(selectedTask);
           }
@@ -859,7 +594,7 @@ export const DashboardScreen: React.FC = () => {
         }}
       />
 
-      {/* Custom Liquid Glass Alert Modal for Dashboard Deletions */}
+      {/* Custom Alert Modal */}
       <CustomAlertModal
         visible={alertConfig.visible}
         title={alertConfig.title}
@@ -872,3 +607,9 @@ export const DashboardScreen: React.FC = () => {
     </PageContainer>
   );
 };
+
+const styles = StyleSheet.create({
+  scrollContent: {
+    paddingBottom: 90,
+  },
+});

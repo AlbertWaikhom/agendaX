@@ -9,25 +9,36 @@ export const Database = {
 
   async getDatabaseAsync(): Promise<SQLite.SQLiteDatabase> {
     if (dbInstance) {
-      return dbInstance;
+      try {
+        await dbInstance.getFirstAsync('SELECT 1;');
+        return dbInstance;
+      } catch (err) {
+        console.warn('[Database] Existing connection invalid or closed, re-opening SQLite database:', err);
+        dbInstance = null;
+      }
     }
 
     if (initPromise) {
       return initPromise;
     }
 
-    initPromise = this.initDatabaseAsync();
-    dbInstance = await initPromise;
-    initPromise = null;
-    return dbInstance;
+    initPromise = (async () => {
+      try {
+        const db = await this.initDatabaseAsync();
+        dbInstance = db;
+        return db;
+      } finally {
+        initPromise = null;
+      }
+    })();
+
+    return initPromise;
   },
 
   /**
    * Initialize database connection and execute initial schema DDL
    */
   async initDatabaseAsync(): Promise<SQLite.SQLiteDatabase> {
-    if (dbInstance) return dbInstance;
-
     try {
       isInitializing = true;
       const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
