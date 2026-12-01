@@ -232,7 +232,12 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <Pressable style={[styles.overlay, { backgroundColor: semantic.overlay }]} onPress={onClose}>
+      <View style={styles.overlay}>
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: semantic.overlay }]}
+          onPress={onClose}
+          accessibilityLabel="Close search"
+        />
         <Animated.View
           style={[
             styles.card,
@@ -260,7 +265,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             },
           ]}
         >
-          <Pressable onPress={(e) => e.stopPropagation?.()}>
+          <View>
             {/* Search Bar */}
             <View style={[styles.inputRow, { borderBottomColor: semantic.divider }]}>
               <Search size={18} color={semantic.primary} />
@@ -327,6 +332,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
               data={results}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled={true}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               ListEmptyComponent={
@@ -361,9 +367,9 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
                 </Pressable>
               )}
             />
-          </Pressable>
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };

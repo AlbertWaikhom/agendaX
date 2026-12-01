@@ -238,18 +238,24 @@ export const TransactionDrawer: React.FC<TransactionDrawerProps> = ({
         <View style={styles.footerRow}>
           <Pressable
             onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
             style={[
-              styles.footerBtn,
+              styles.footerBtnCancel,
               { backgroundColor: semantic.surfaceSecondary, borderColor: semantic.border, borderWidth: 1 },
             ]}
           >
-            <Text style={[styles.footerBtnText, { color: semantic.textPrimary }]}>Cancel</Text>
+            <Text style={[styles.footerBtnText, { color: semantic.textPrimary }]} numberOfLines={1}>
+              Cancel
+            </Text>
           </Pressable>
           <Pressable
             onPress={handleSubmit}
             disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={saving ? 'Saving...' : initialItem ? 'Update' : 'Save Transaction'}
             style={[
-              styles.footerBtn,
+              styles.footerBtnSave,
               {
                 backgroundColor:
                   txType === 'income' ? semantic.expenseAccent : semantic.primary,
@@ -258,7 +264,7 @@ export const TransactionDrawer: React.FC<TransactionDrawerProps> = ({
             ]}
           >
             <Check size={15} color="#FFFFFF" />
-            <Text style={[styles.footerBtnText, { color: '#FFFFFF' }]}>
+            <Text style={[styles.footerBtnText, { color: '#FFFFFF' }]} numberOfLines={1}>
               {saving ? 'Saving...' : initialItem ? 'Update' : 'Save Transaction'}
             </Text>
           </Pressable>
@@ -732,10 +738,25 @@ const styles = StyleSheet.create({
   },
   receiptBtnText: { fontFamily: ThemeTypography.fonts.displaySemiBold, fontSize: 12.5 },
   receiptThumb: { width: 38, height: 38, borderRadius: 8 },
-  footerRow: { flexDirection: 'row', gap: 10 },
-  footerBtn: {
+  footerRow: {
+    flex: 1,
+    width: '100%',
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+  },
+  footerBtnCancel: {
+    height: 42,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerBtnSave: {
     flex: 1,
     height: 42,
+    paddingHorizontal: 14,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',

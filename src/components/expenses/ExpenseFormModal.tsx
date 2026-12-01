@@ -12,7 +12,9 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
   Image,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Typography, BorderRadius, Spacing } from '../../constants/theme';
@@ -63,6 +65,9 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   onSave,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const safeHeight = Math.max(480, windowHeight || 720);
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -179,15 +184,24 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.overlay, { backgroundColor: colors.overlay }]}
       >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <TouchableWithoutFeedback onPress={onClose}>
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
 
-        <View style={[styles.modalCard, { backgroundColor: colors.modalBackground, borderColor: colors.glassBorder }]}>
+        <View
+          style={[
+            styles.modalCard,
+            {
+              backgroundColor: colors.modalBackground,
+              borderColor: colors.glassBorder,
+              maxHeight: Math.round(safeHeight * 0.92),
+              paddingBottom: Math.max(insets.bottom, Spacing.lg),
+            },
+          ]}
+        >
           {/* Header */}
           <View style={styles.modalHeader}>
             <View>
@@ -203,6 +217,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
           <ScrollView
             showsVerticalScrollIndicator={true}
+            nestedScrollEnabled={true}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.formContent}
           >
@@ -381,6 +396,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             <View style={styles.actionRow}>
               <TouchableOpacity
                 onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
                 style={[styles.cancelBtn, { backgroundColor: colors.surfaceHighlight }]}
               >
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
@@ -388,6 +405,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
               <TouchableOpacity
                 onPress={handleSave}
+                accessibilityRole="button"
+                accessibilityLabel={expense ? 'Save Changes' : 'Add Expense'}
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}
               >
                 <Text style={styles.saveBtnText}>{expense ? 'Save Changes' : 'Add Expense'}</Text>

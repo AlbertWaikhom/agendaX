@@ -217,11 +217,18 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       <View style={{ flex: 1 }} />
       <Pressable
         onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel"
         style={[styles.cancelBtn, { backgroundColor: semantic.surfaceSecondary, borderColor: semantic.border }]}
       >
         <Text style={[styles.cancelText, { color: semantic.textPrimary }]}>Cancel</Text>
       </Pressable>
-      <Pressable onPress={handleSave} style={[styles.saveBtn, { backgroundColor: semantic.primary }]}>
+      <Pressable
+        onPress={handleSave}
+        accessibilityRole="button"
+        accessibilityLabel={initialTask ? 'Save Changes' : 'Save Task'}
+        style={[styles.saveBtn, { backgroundColor: semantic.primary }]}
+      >
         <Check size={16} color="#FFFFFF" strokeWidth={2.5} />
         <Text style={styles.saveText}>{initialTask ? 'Save Changes' : 'Save Task'}</Text>
       </Pressable>

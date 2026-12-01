@@ -935,7 +935,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
 
         {/* ================= HISTORY TAB ================= */}
         {activeTab === 'history' && (
-          <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+          <View style={styles.tabStack}>
             {!stats || stats.history.length === 0 ? (
               <View
                 style={[
@@ -999,7 +999,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 ))}
               </View>
             )}
-          </ScrollView>
+          </View>
         )}
       </View>
     </ResponsiveModal>

@@ -8,6 +8,7 @@ import {
   TextInputProps,
   StyleProp,
   ViewStyle,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography, BorderRadius, Spacing } from '../../constants/theme';
@@ -62,13 +63,13 @@ export const Input: React.FC<InputProps> = ({
           />
         )}
         <TextInput
-          style={[styles.input, { color: colors.text }]}
-          placeholderTextColor={colors.textMuted}
           value={value}
           onChangeText={onChangeText}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          placeholderTextColor={colors.textMuted}
           {...rest}
+          style={[styles.input, { color: colors.text }, rest.style]}
         />
         {clearable && !!value && (
           <TouchableOpacity onPress={() => onChangeText?.('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -124,9 +125,12 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    width: '100%',
+    minWidth: 0,
     fontFamily: Typography.fontFamily,
     fontSize: Typography.fontSize.md,
     paddingVertical: 12,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
   },
   errorText: {
     fontFamily: Typography.fontFamily,

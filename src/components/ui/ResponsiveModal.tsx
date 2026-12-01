@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,9 +31,10 @@ interface ResponsiveModalProps {
 
 /**
  * Adaptive form/detail container:
- * - Tablet Landscape / Desktop: animated right-side drawer (420–500px)
- * - Tablet Portrait: centered modern dialog
- * - Mobile: expandable bottom sheet with sticky header & footer
+ * - Tablet Landscape / Desktop: animated right-side drawer (420–580px)
+ * - Tablet Portrait: centered modern dialog with bounded height
+ * - Mobile: full-width bottom sheet with explicit viewport-relative height so Yoga
+ *   never collapses inner flex: 1 ScrollViews on Android edge-to-edge / New Arch.
  */
 export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
   visible,
@@ -44,6 +46,7 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
   drawerWidth = 460,
 }) => {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { semantic, isDark } = useTheme();
   const { isSplitLayout, isTabletPortrait, isMobile } = useResponsiveLayout();
   const reduceMotion = useReducedMotion();
@@ -94,24 +97,40 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
           },
         ];
 
+  const safeWindowHeight = Math.max(480, windowHeight || 720);
+  const mobileHeight = Math.round(safeWindowHeight * 0.88);
+  const mobileMaxHeight = Math.round(safeWindowHeight * 0.92);
+  const tabletPortraitHeight = Math.round(safeWindowHeight * 0.82);
+
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex}
       >
-        <Pressable
+        <View
           style={[
-            styles.backdrop,
-            { backgroundColor: semantic.overlay },
+            styles.backdropContainer,
             isSplitLayout
               ? styles.backdropRight
               : isMobile
                 ? styles.backdropBottom
                 : styles.backdropCenter,
           ]}
-          onPress={onClose}
         >
+          {/* Sibling backdrop prevents nested Pressable touch interception on Android ScrollView */}
+          <Pressable
+            style={[styles.backdropTap, { backgroundColor: semantic.overlay }]}
+            onPress={onClose}
+            accessibilityLabel="Dismiss modal"
+          />
+
           <Animated.View
             style={[
               styles.panel,
@@ -131,24 +150,23 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
                 borderRightWidth: 0,
               },
               isTabletPortrait && {
-                width: '90%',
-                maxWidth: 540,
-                maxHeight: '86%',
+                width: Math.min(560, Math.round((windowWidth || 768) * 0.9)),
+                height: tabletPortraitHeight,
+                maxHeight: Math.round(safeWindowHeight * 0.88),
                 borderRadius: 20,
               },
               isMobile && {
                 width: '100%',
-                maxHeight: '92%',
+                height: mobileHeight,
+                maxHeight: mobileMaxHeight,
                 borderTopLeftRadius: 24,
                 borderTopRightRadius: 24,
+                borderBottomWidth: 0,
                 paddingBottom: Math.max(insets.bottom, 12),
               },
             ]}
           >
-            <Pressable
-              style={styles.flex}
-              onPress={(e) => e.stopPropagation?.()}
-            >
+            <View style={styles.panelInner}>
               {/* Sticky Header */}
               <View style={[styles.header, { borderBottomColor: semantic.divider }]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -165,6 +183,7 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
                   onPress={onClose}
                   hitSlop={10}
                   style={[styles.closeBtn, { backgroundColor: semantic.surfaceSecondary }]}
+                  accessibilityRole="button"
                   accessibilityLabel="Close drawer"
                 >
                   <X size={18} color={semantic.textSecondary} />
@@ -175,8 +194,10 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
               <ScrollView
                 style={styles.bodyScroll}
                 contentContainerStyle={styles.bodyContent}
-                showsVerticalScrollIndicator={false}
+                showsVerticalScrollIndicator={true}
+                nestedScrollEnabled={true}
                 keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={16}
               >
                 {children}
               </ScrollView>
@@ -187,9 +208,9 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
                   {footer}
                 </View>
               )}
-            </Pressable>
+            </View>
           </Animated.View>
-        </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -197,8 +218,12 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  backdrop: {
+  backdropContainer: {
     flex: 1,
+    position: 'relative',
+  },
+  backdropTap: {
+    ...StyleSheet.absoluteFill,
   },
   backdropRight: {
     alignItems: 'flex-end',
@@ -215,14 +240,19 @@ const styles = StyleSheet.create({
   panel: {
     borderWidth: 1,
     overflow: 'hidden',
+    zIndex: 2,
+  },
+  panelInner: {
+    flex: 1,
+    minHeight: 0,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
     borderBottomWidth: 1,
   },
   title: {
@@ -243,14 +273,17 @@ const styles = StyleSheet.create({
   },
   bodyScroll: {
     flex: 1,
+    minHeight: 0,
   },
   bodyContent: {
-    padding: 20,
+    padding: 18,
+    paddingBottom: 32,
     gap: 14,
+    flexGrow: 1,
   },
   footer: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
     borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',

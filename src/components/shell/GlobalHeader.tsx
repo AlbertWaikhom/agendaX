@@ -255,8 +255,14 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = React.memo(
                       key={item.id}
                       onPress={() => {
                         setQuickMenuOpen(false);
-                        onQuickCreate(item.id);
+                        if (Platform.OS === 'web') {
+                          onQuickCreate(item.id);
+                        } else {
+                          setTimeout(() => onQuickCreate(item.id), 140);
+                        }
                       }}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.label}
                       style={({ pressed }) => [
                         styles.popoverRow,
                         pressed && { backgroundColor: semantic.surfaceSecondary },
