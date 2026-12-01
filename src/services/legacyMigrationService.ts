@@ -34,7 +34,7 @@ export const LegacyMigrationService = {
   async runAutoMigration(): Promise<MigrationSummary> {
     try {
       await FileStorage.ensureDirectoriesAsync();
-      await Database.initDatabaseAsync();
+      await Database.getDatabaseAsync();
 
       const existingMigration = await MigrationRepository.getMigration(MIGRATION_NAME);
       if (existingMigration && existingMigration.status === 'completed') {

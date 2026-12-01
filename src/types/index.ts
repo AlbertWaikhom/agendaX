@@ -1,3 +1,19 @@
+import {
+  TransactionStatus,
+  TransactionType,
+} from './finance';
+import {
+  NoteAttachmentRef,
+  NoteChecklistItem,
+  NotePage,
+  NoteRevision,
+  NoteTableData,
+  NoteType,
+} from './note';
+
+export * from './finance';
+export * from './note';
+
 export type Priority = 'high' | 'medium' | 'low';
 
 export type TaskCategory = 'Work' | 'Personal' | 'Project' | 'Health' | 'Finance' | string;
@@ -21,7 +37,25 @@ export type ExpenseCategory =
 
 export type PaymentMethod = 'Card' | 'Cash' | 'Bank Transfer' | 'UPI' | 'Digital Wallet' | 'Other';
 
-export type ThemeMode = 'dark' | 'light' | 'cyber' | 'sunset';
+export type ThemeMode = 'light' | 'dark' | 'system' | 'cyber' | 'sunset';
+
+export type TaskStatus = 'pending' | 'in_progress' | 'completed';
+
+export type TaskViewMode = 'list' | 'kanban' | 'calendar';
+
+export interface SubtaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+export interface TaskActivityRecord {
+  id: string;
+  taskId: string;
+  action: string;
+  summary: string;
+  timestamp: string;
+}
 
 export type AttachmentParentType = 'task' | 'event' | 'expense' | 'url' | 'note';
 
@@ -52,8 +86,20 @@ export interface TaskItem {
   description?: string;
   category: TaskCategory;
   priority: Priority;
+  status?: TaskStatus;
+  project?: string;
+  milestone?: string;
+  subtasks?: SubtaskItem[];
+  tags?: string[];
+  progress?: number;
+  startDate?: string;
   dueDate: string;
   dueTime?: string;
+  repeat?: EventRepeat;
+  pinned?: boolean;
+  archived?: boolean;
+  sortOrder?: number;
+  notes?: string;
   url?: string;
   reminderEnabled: boolean;
   reminderTime?: string;
@@ -90,9 +136,21 @@ export interface ExpenseItem {
   id: string;
   title: string;
   amount: number;
+  amountPaise?: number;
+  currency?: string;
+  type?: TransactionType;
   category: ExpenseCategory;
+  subcategory?: string;
   date: string;
-  paymentMethod?: PaymentMethod;
+  time?: string;
+  paymentMethod?: PaymentMethod | string;
+  accountId?: string;
+  transferToAccountId?: string;
+  status?: TransactionStatus;
+  isRecurring?: boolean;
+  subscriptionId?: string;
+  providerBrandId?: string;
+  tags?: string[];
   notes?: string;
   transactionId?: string;
   receiptUri?: string;
@@ -107,6 +165,7 @@ export interface UrlItem {
   url: string;
   category: UrlCategory;
   note?: string;
+  favorite?: boolean;
   previewImageUri?: string;
   createdAt: string;
   updatedAt?: string;
@@ -118,8 +177,23 @@ export interface NoteItem {
   title: string;
   content: string;
   category: string;
+  folder?: string;
+  notebookId?: string;
+  section?: string;
+  noteType?: NoteType;
+  tags?: string[];
   color?: string;
   pinned: boolean;
+  bookmarked?: boolean;
+  archived?: boolean;
+  pageOrder?: number;
+  pages?: NotePage[];
+  activePageId?: string;
+  checklists?: NoteChecklistItem[];
+  tables?: NoteTableData[];
+  codeLanguage?: string;
+  attachments?: NoteAttachmentRef[];
+  revisions?: NoteRevision[];
   createdAt: string;
   updatedAt: string;
 }
@@ -152,6 +226,9 @@ export interface AppSettings {
   compactView: boolean;
   badgeCountEnabled: boolean;
   currencySymbol?: string;
+  monthlyBudget?: number;
+  sidebarCollapsed?: boolean;
+  preferredTaskView?: TaskViewMode;
   reminderSound?: string;
   security?: SecuritySettings;
   hasCompletedTour?: boolean;
@@ -160,13 +237,28 @@ export interface AppSettings {
 export interface WorkspaceData {
   user: LocalUser | null;
   tasks: TaskItem[];
+  taskActivity?: TaskActivityRecord[];
   events: EventItem[];
   expenses: ExpenseItem[];
+  financialAccounts?: any[];
+  budgets?: any[];
+  categoryBudgets?: any[];
+  subscriptions?: any[];
+  subscriptionPayments?: any[];
+  savingsGoals?: any[];
+  savingsContributions?: any[];
+  financialPreferences?: Record<string, any>;
   urls: UrlItem[];
   notes?: NoteItem[];
+  notebooks?: any[];
+  noteCategories?: any[];
+  noteTemplates?: any[];
+  noteRevisions?: any[];
+  editorPreferences?: Record<string, any>;
   notifications: NotificationRecord[];
   settings: AppSettings;
   attachments?: AttachmentItem[];
+  inlineWebMedia?: Record<string, { mimeType: string; base64: string; sha256: string }>;
 }
 
 export interface BackupPayload {

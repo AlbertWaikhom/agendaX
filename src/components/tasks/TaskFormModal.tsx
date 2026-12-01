@@ -38,6 +38,7 @@ interface TaskFormModalProps {
   }) => void;
   onDelete?: (id: string) => void;
   initialTask?: TaskItem | null;
+  initialReminderEnabled?: boolean;
 }
 
 export const TaskFormModal: React.FC<TaskFormModalProps> = ({
@@ -46,6 +47,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   onSave,
   onDelete,
   initialTask,
+  initialReminderEnabled = false,
 }) => {
   const { colors, isDark } = useTheme();
 
@@ -85,13 +87,13 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
       setDueDate(getTodayDateString());
       setDueTime('12:00');
       setUrl('');
-      setReminderEnabled(false);
+      setReminderEnabled(initialReminderEnabled);
       setReminderTime('30_min_before');
       setShowCustomCategory(false);
       setMediaUri(undefined);
     }
     setError('');
-  }, [initialTask, visible]);
+  }, [initialReminderEnabled, initialTask, visible]);
 
   const handlePickMedia = async () => {
     try {

@@ -17,28 +17,51 @@ export interface MonthlyComparisonPoint {
 }
 
 export const EXPENSE_CATEGORY_COLORS: Record<string, string> = {
-  Housing: '#6366F1',
-  'Food & Dining': '#F59E0B',
-  Transportation: '#3B82F6',
-  Utilities: '#06B6D4',
+  'Food & Dining': '#27BF91',
+  Rent: '#635BDB',
+  Housing: '#635BDB',
+  Shopping: '#9B6BE8',
+  Travel: '#4379DE',
+  Transportation: '#4379DE',
+  Transport: '#4379DE',
+  Utilities: '#F5B942',
+  Health: '#EF6575',
+  Education: '#0EA5E9',
   Entertainment: '#EC4899',
-  Shopping: '#8B5CF6',
-  Health: '#10B981',
+  Subscriptions: '#8B5CF6',
   Work: '#14B8A6',
   Personal: '#F97316',
-  Other: '#94A3B8',
+  Others: '#68758B',
+  Other: '#68758B',
+};
+
+export const INCOME_CATEGORY_COLORS: Record<string, string> = {
+  Salary: '#27BF91',
+  Freelance: '#4379DE',
+  Business: '#635BDB',
+  Bonuses: '#F5B942',
+  Interest: '#0EA5E9',
+  Refunds: '#14B8A6',
+  Gifts: '#9B6BE8',
+  Other: '#68758B',
 };
 
 export const EXPENSE_CATEGORY_ICONS: Record<string, string> = {
   Housing: 'home',
+  Rent: 'home',
   'Food & Dining': 'fast-food',
+  Travel: 'airplane',
   Transportation: 'car',
+  Transport: 'car',
   Utilities: 'flash',
   Entertainment: 'film',
+  Education: 'school',
+  Subscriptions: 'repeat',
   Shopping: 'cart',
   Health: 'medkit',
   Work: 'briefcase',
   Personal: 'person',
+  Others: 'pricetag',
   Other: 'pricetag',
 };
 
@@ -46,7 +69,7 @@ export const ExpenseService = {
 
   getMonthlyExpenses(expenses: ExpenseItem[], yearMonth: string): ExpenseItem[] {
     return expenses
-      .filter(item => item.date.startsWith(yearMonth))
+      .filter(item => item.date.startsWith(yearMonth) && (!item.type || item.type === 'expense'))
       .sort((a, b) => b.date.localeCompare(a.date));
   },
 
@@ -165,7 +188,7 @@ export const ExpenseService = {
 
   getYearlyExpenses(expenses: ExpenseItem[], year: string): ExpenseItem[] {
     return expenses
-      .filter(item => item.date.startsWith(year))
+      .filter(item => item.date.startsWith(year) && (!item.type || item.type === 'expense'))
       .sort((a, b) => b.date.localeCompare(a.date));
   },
 

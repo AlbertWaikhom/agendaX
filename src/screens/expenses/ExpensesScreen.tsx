@@ -1,159 +1,310 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
+  Pressable,
   ScrollView,
-  TouchableOpacity,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { PageContainer } from '../../../components/page/PageContainer';
-import { createExpensesStyles } from './ExpensesScreen.styles';
-import { ExpenseFormModal } from '../../components/expenses/ExpenseFormModal';
-import { ExpenseDonutChart } from '../../components/expenses/ExpenseDonutChart';
-import { ExpenseBarGraph } from '../../components/expenses/ExpenseBarGraph';
-import { FloatingActionButton } from '../../components/common/FloatingActionButton';
-import { ExpenseItem } from '../../types';
-import { PageLockGuard } from '../../components/security/PageLockGuard';
-import { CustomAlertModal, AlertButton } from '../../components/common/CustomAlertModal';
+import { useSecurity } from '../../context/SecurityContext';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { FinanceRepository } from '../../database/repositories/financeRepository';
 import {
-  ExpenseService,
-  EXPENSE_CATEGORY_COLORS,
-  EXPENSE_CATEGORY_ICONS,
-} from '../../services/expenseService';
+  ComparisonConfig,
+  ExpenseFilterState,
+  SubscriptionItem,
+  SubscriptionStatus,
+  TransactionType,
+} from '../../types/finance';
+import { ExpenseItem } from '../../types';
+import { ThemeTypography } from '../../theme';
+
+import {
+  computeBudgetForPeriod,
+  computeSpendingSeries,
+  computeUpcomingPayments,
+  createDefaultFilters,
+  filterTransactions,
+  getExpensePaise,
+  resolveDateRange,
+} from '../../services/financialAnalyticsService';
+import { compareFinancialPeriods } from '../../services/financialComparisonService';
+import { generateFinancialInsights } from '../../services/financialInsightsService';
+import { buildTransactionsCSV, exportCSVFile } from '../../services/financialExportService';
+
+import { PageLockGuard } from '../../components/security/PageLockGuard';
+import { SecuritySettingsModal } from '../../components/security/SecuritySettingsModal';
+import { CustomAlertModal, AlertButton } from '../../components/common/CustomAlertModal';
+import { SegmentedControl } from '../../components/ui/PageHeader';
+import { AnimatedPage } from '../../components/animations';
+import { AnimatedEntrance } from '../../components/planora/AnimatedEntrance';
+
+import { ExpensePageHeader } from '../../components/finance/ExpensePageHeader';
+import { ExpenseFilterToolbar } from '../../components/finance/ExpenseFilterToolbar';
+import { FinancialSummaryRow } from '../../components/finance/FinancialSummaryRow';
+import { BudgetAndAnalyticsRow } from '../../components/finance/BudgetAndAnalyticsRow';
+import { ComparisonInsightsRow } from '../../components/finance/ComparisonInsightsRow';
+import { TransactionWorkspace } from '../../components/finance/TransactionWorkspace';
+import { SubscriptionsPanel } from '../../components/finance/SubscriptionsPanel';
+import { BudgetsPanel } from '../../components/finance/BudgetsPanel';
+import { AccountsPanel, SavingsGoalsPanel } from '../../components/finance/AccountsAndGoalsPanel';
+import { TransactionDrawer } from '../../components/finance/TransactionDrawer';
+import { BudgetDrawer } from '../../components/finance/BudgetDrawer';
+import { SubscriptionDrawer } from '../../components/finance/SubscriptionDrawer';
+import { FinancialReportDrawer } from '../../components/finance/FinancialReportDrawer';
+
+type FinanceTabId =
+  | 'overview'
+  | 'transactions'
+  | 'budgets'
+  | 'subscriptions'
+  | 'accounts'
+  | 'goals'
+  | 'reports';
 
 export const ExpensesScreen: React.FC = () => {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createExpensesStyles(colors), [colors]);
+  const { semantic } = useTheme();
+  const layout = useResponsiveLayout();
+  const { securitySettings } = useSecurity();
+  const {
+    expenses,
+    accounts,
+    budgets,
+    categoryBudgets,
+    subscriptions,
+    savingsGoals,
+    savingsContributions,
+    hideFinancialAmounts,
+    toggleHideFinancialAmounts,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    duplicateExpense,
+    bulkDeleteExpenses,
+    bulkChangeExpenseCategory,
+    saveAccount,
+    deleteAccount,
+    saveMonthlyBudget,
+    deleteMonthlyBudget,
+    copyPreviousMonthBudget,
+    applyBudgetToFutureMonths,
+    saveSubscription,
+    deleteSubscription,
+    recordSubscriptionPaymentNow,
+    saveSavingsGoal,
+    deleteSavingsGoal,
+    addSavingsContribution,
+  } = useWorkspace();
 
-  const { expenses, addExpense, updateExpense, deleteExpense } = useWorkspace();
+  const [activeTab, setActiveTab] = useState<FinanceTabId>('overview');
+  const [filters, setFilters] = useState<ExpenseFilterState>(createDefaultFilters);
+  const [comparisonConfig, setComparisonConfig] = useState<ComparisonConfig>({
+    preset: 'selected_month_vs_previous',
+    matchingDaysOnly: true,
+  });
 
-  // Selected Year & Month state for dual filtering
-  const today = new Date();
-  const [selectedYear, setSelectedYear] = useState<string>(String(today.getFullYear()));
-  const [selectedMonth, setSelectedMonth] = useState<string>(String(today.getMonth() + 1).padStart(2, '0'));
+  // Load persisted finance filter preference safely without overwriting selected month/year defaults
+  useEffect(() => {
+    FinanceRepository.getPreference<Partial<ExpenseFilterState>>('expense_filters_v1')
+      .then((saved) => {
+        if (saved && saved.datePreset) {
+          setFilters((prev) => ({
+            ...prev,
+            transactionType: saved.transactionType || 'all',
+            category: saved.category || 'All',
+            paymentMethod: saved.paymentMethod || 'All',
+          }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-  // Modals state
-  const [showModal, setShowModal] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
+  const updateFilters = (patch: Partial<ExpenseFilterState>) => {
+    setFilters((prev) => {
+      const next = { ...prev, ...patch };
+      FinanceRepository.setPreference('expense_filters_v1', {
+        datePreset: next.datePreset,
+        transactionType: next.transactionType,
+        category: next.category,
+        paymentMethod: next.paymentMethod,
+      }).catch(() => {});
+      return next;
+    });
+  };
 
-  // Custom Alert Modal State
+  const resetFilters = () => {
+    const def = createDefaultFilters();
+    setFilters(def);
+    FinanceRepository.setPreference('expense_filters_v1', def).catch(() => {});
+  };
+
+  // Drawers & Modals state
+  const [txDrawerOpen, setTxDrawerOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<ExpenseItem | null>(null);
+  const [defaultTxType, setDefaultTxType] = useState<TransactionType>('expense');
+
+  const [budgetDrawerOpen, setBudgetDrawerOpen] = useState(false);
+  const [budgetTargetYM, setBudgetTargetYM] = useState<{ year: number; month: number }>({
+    year: new Date().getFullYear(),
+    month: new Date().getMonth() + 1,
+  });
+
+  const [subDrawerOpen, setSubDrawerOpen] = useState(false);
+  const [editingSub, setEditingSub] = useState<SubscriptionItem | null>(null);
+
+  const [reportDrawerOpen, setReportDrawerOpen] = useState(false);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
+
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
     title: string;
-    message?: string;
-    icon?: keyof typeof Ionicons.glyphMap;
+    message: string;
+    icon?: any;
     iconColor?: string;
-    buttons?: AlertButton[];
+    buttons: AlertButton[];
   }>({
     visible: false,
     title: '',
+    message: '',
+    buttons: [],
   });
 
-  const availableYears = useMemo(() => ExpenseService.getAvailableYears(expenses), [expenses]);
+  // Available years & tags
+  const availableYears = useMemo(() => {
+    const curY = new Date().getFullYear();
+    const set = new Set<number>([curY - 1, curY, curY + 1]);
+    expenses.forEach((e) => {
+      const y = Number(e.date?.slice(0, 4));
+      if (y >= 2000 && y <= 2100) set.add(y);
+    });
+    budgets.forEach((b) => set.add(b.year));
+    return Array.from(set).sort((a, b) => b - a);
+  }, [budgets, expenses]);
 
-  const monthOptions = [
-    { id: 'all', label: 'All Year' },
-    { id: '01', label: 'Jan' },
-    { id: '02', label: 'Feb' },
-    { id: '03', label: 'Mar' },
-    { id: '04', label: 'Apr' },
-    { id: '05', label: 'May' },
-    { id: '06', label: 'Jun' },
-    { id: '07', label: 'Jul' },
-    { id: '08', label: 'Aug' },
-    { id: '09', label: 'Sep' },
-    { id: '10', label: 'Oct' },
-    { id: '11', label: 'Nov' },
-    { id: '12', label: 'Dec' },
-  ];
+  const availableTags = useMemo(() => {
+    const set = new Set<string>();
+    expenses.forEach((e) => (e.tags || []).forEach((t) => set.add(t)));
+    return Array.from(set).sort();
+  }, [expenses]);
 
-  const isAllYear = selectedMonth === 'all';
-  const selectedYearMonth = `${selectedYear}-${selectedMonth}`;
+  // Resolved period range (always strictly synchronized with Budget Year/Month!)
+  const resolvedRange = useMemo(() => resolveDateRange(filters), [filters]);
 
-  // Month / Year navigation helpers
-  const handlePrev = () => {
-    if (isAllYear) {
-      setSelectedYear(prev => String(Number(prev) - 1));
-    } else {
-      const mNum = Number(selectedMonth);
-      if (mNum === 1) {
-        setSelectedYear(prev => String(Number(prev) - 1));
-        setSelectedMonth('12');
-      } else {
-        setSelectedMonth(String(mNum - 1).padStart(2, '0'));
-      }
-    }
+  const filteredTransactions = useMemo(
+    () => filterTransactions(expenses, filters, resolvedRange),
+    [expenses, filters, resolvedRange]
+  );
+
+  const totalExpensePaise = useMemo(
+    () =>
+      filteredTransactions
+        .filter((t) => (t.type || 'expense') === 'expense')
+        .reduce((s, t) => s + getExpensePaise(t), 0),
+    [filteredTransactions]
+  );
+
+  const totalIncomePaise = useMemo(
+    () =>
+      filteredTransactions
+        .filter((t) => t.type === 'income')
+        .reduce((s, t) => s + getExpensePaise(t), 0),
+    [filteredTransactions]
+  );
+
+  const netCashFlowPaise = totalIncomePaise - totalExpensePaise;
+
+  // Budget info synced directly to resolvedRange.budgetYear & budgetMonth
+  const budgetSummary = useMemo(
+    () =>
+      computeBudgetForPeriod(
+        budgets,
+        categoryBudgets,
+        resolvedRange.budgetYear,
+        resolvedRange.budgetMonth,
+        expenses
+      ),
+    [budgets, categoryBudgets, expenses, resolvedRange.budgetMonth, resolvedRange.budgetYear]
+  );
+
+  // Financial comparison engine
+  const comparison = useMemo(
+    () =>
+      compareFinancialPeriods(
+        expenses,
+        budgets,
+        comparisonConfig,
+        resolvedRange.budgetYear,
+        resolvedRange.budgetMonth
+      ),
+    [budgets, comparisonConfig, expenses, resolvedRange.budgetMonth, resolvedRange.budgetYear]
+  );
+
+  // Upcoming subscriptions & recurring bills
+  const upcomingSubs = useMemo(
+    () => computeUpcomingPayments(subscriptions),
+    [subscriptions]
+  );
+
+  // Mini sparklines
+  const sparkSeries = useMemo(
+    () => computeSpendingSeries(expenses, resolvedRange, 'weekly'),
+    [expenses, resolvedRange]
+  );
+
+  // Smart offline financial insights
+  const insights = useMemo(
+    () =>
+      generateFinancialInsights({
+        periodTransactions: filteredTransactions,
+        allTransactions: expenses,
+        comparison,
+        configuredBudget: budgetSummary.configuredBudget,
+        effectiveBudgetPaise: budgetSummary.effectiveBudgetPaise,
+        categoryAllocations: budgetSummary.categoryAllocations,
+        subscriptions,
+        remainingDaysInMonth: resolvedRange.remainingDaysInMonth,
+        hideAmounts: hideFinancialAmounts,
+      }),
+    [
+      budgetSummary.categoryAllocations,
+      budgetSummary.configuredBudget,
+      budgetSummary.effectiveBudgetPaise,
+      comparison,
+      expenses,
+      filteredTransactions,
+      hideFinancialAmounts,
+      resolvedRange.remainingDaysInMonth,
+      subscriptions,
+    ]
+  );
+
+  const openAddTransaction = (type: TransactionType) => {
+    setEditingTx(null);
+    setDefaultTxType(type);
+    setTxDrawerOpen(true);
   };
 
-  const handleNext = () => {
-    if (isAllYear) {
-      setSelectedYear(prev => String(Number(prev) + 1));
-    } else {
-      const mNum = Number(selectedMonth);
-      if (mNum === 12) {
-        setSelectedYear(prev => String(Number(prev) + 1));
-        setSelectedMonth('01');
-      } else {
-        setSelectedMonth(String(mNum + 1).padStart(2, '0'));
-      }
-    }
+  const openBudgetEditor = (targetYear?: number, targetMonth?: number) => {
+    setBudgetTargetYM({
+      year: targetYear || resolvedRange.budgetYear,
+      month:
+        targetMonth ||
+        (resolvedRange.budgetMonth === 'ALL'
+          ? new Date().getMonth() + 1
+          : resolvedRange.budgetMonth),
+    });
+    setBudgetDrawerOpen(true);
   };
 
-  const formattedPeriodTitle = useMemo(() => {
-    if (isAllYear) return `Year ${selectedYear}`;
-    const d = new Date(Number(selectedYear), Number(selectedMonth) - 1, 1);
-    return d.toLocaleString('default', { month: 'long', year: 'numeric' });
-  }, [selectedYear, selectedMonth, isAllYear]);
-
-  const periodShortName = useMemo(() => {
-    if (isAllYear) return `${selectedYear}`;
-    const d = new Date(Number(selectedYear), Number(selectedMonth) - 1, 1);
-    return d.toLocaleString('default', { month: 'long' });
-  }, [selectedYear, selectedMonth, isAllYear]);
-
-  // Calculations based on Year / Month filter
-  const displayedItems = useMemo(() => {
-    if (isAllYear) {
-      return ExpenseService.getYearlyExpenses(expenses, selectedYear);
-    }
-    return ExpenseService.getMonthlyExpenses(expenses, selectedYearMonth);
-  }, [expenses, selectedYear, selectedMonth, isAllYear, selectedYearMonth]);
-
-  const totalSpent = useMemo(() => {
-    if (isAllYear) {
-      return ExpenseService.getYearlyTotal(expenses, selectedYear);
-    }
-    return ExpenseService.getMonthlyTotal(expenses, selectedYearMonth);
-  }, [expenses, selectedYear, selectedMonth, isAllYear, selectedYearMonth]);
-
-  const categoryBreakdown = useMemo(() => {
-    if (isAllYear) {
-      return ExpenseService.getYearlyCategoryBreakdown(expenses, selectedYear);
-    }
-    return ExpenseService.getCategoryBreakdown(expenses, selectedYearMonth);
-  }, [expenses, selectedYear, selectedMonth, isAllYear, selectedYearMonth]);
-
-  const comparisonPoints = useMemo(() => {
-    if (isAllYear) {
-      return ExpenseService.getYearlyMonthlyComparison(expenses, selectedYear);
-    }
-    return ExpenseService.getMonthOverMonthComparison(expenses, selectedYearMonth, 6);
-  }, [expenses, selectedYear, selectedMonth, isAllYear, selectedYearMonth]);
-
-  // Target Budget Calculation (default ₹50k/mo or ₹600k/yr)
-  const targetBudget = isAllYear ? 600000 : 50000;
-  const totalBalance = Math.max(0, targetBudget - totalSpent);
-
-  const handleDelete = (item: ExpenseItem) => {
+  const confirmDeleteTx = (item: ExpenseItem) => {
     setAlertConfig({
       visible: true,
-      title: 'Delete Expense',
-      message: `Are you sure you want to delete "${item.title}" (₹${item.amount.toFixed(2)})?`,
+      title: 'Delete Transaction',
+      message: `Remove "${item.title}" (₹${item.amount.toFixed(2)})?`,
       icon: 'trash-outline',
-      iconColor: colors.error,
+      iconColor: semantic.danger,
       buttons: [
         {
           text: 'Delete',
@@ -161,345 +312,339 @@ export const ExpensesScreen: React.FC = () => {
           icon: 'trash',
           onPress: () => deleteExpense(item.id),
         },
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
+        { text: 'Cancel', style: 'cancel' },
       ],
     });
   };
 
-  const handleCopyTxn = async (txnId: string) => {
-    await Clipboard.setStringAsync(txnId);
+  const handleSaveTransaction = async (payload: any) => {
+    if (payload.id && editingTx) {
+      await updateExpense({
+        ...editingTx,
+        ...payload,
+      });
+    } else {
+      await addExpense(payload);
+    }
+  };
+
+  const handleExportFilteredCSV = async (list: ExpenseItem[]) => {
+    const csv = buildTransactionsCSV(list);
+    const res = await exportCSVFile(
+      `agendax_transactions_${resolvedRange.label.replace(/\s+/g, '_')}.csv`,
+      csv
+    );
     setAlertConfig({
       visible: true,
-      title: 'Copied to Clipboard',
-      message: `Transaction ID copied: ${txnId}`,
-      icon: 'checkmark-circle-outline',
-      iconColor: colors.success,
+      title: res.ok ? 'Export Ready' : 'Export Error',
+      message: res.message,
+      icon: res.ok ? 'checkmark-circle-outline' : 'alert-circle-outline',
+      iconColor: res.ok ? semantic.success : semantic.danger,
       buttons: [{ text: 'OK', style: 'primary' }],
     });
   };
 
-  const handleBiometricPrompt = () => {
-    setAlertConfig({
-      visible: true,
-      title: 'Biometric Security Active',
-      message: 'Your expenses, accounts, and financial transactions are encrypted and secured with biometric authentication.',
-      icon: 'finger-print-outline',
-      iconColor: colors.accentCyan,
-      buttons: [{ text: 'Done', style: 'primary' }],
-    });
+  const handleUpdateSubStatus = async (sub: SubscriptionItem, status: SubscriptionStatus) => {
+    await saveSubscription({ ...sub, status });
   };
 
+  const isExpensesLocked = Boolean(
+    securitySettings.appLockEnabled && securitySettings.lockedPages.includes('Expenses')
+  );
+
+  const tabOptions: Array<{ id: FinanceTabId; label: string; count?: number }> = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'transactions', label: 'Transactions', count: filteredTransactions.length },
+    { id: 'budgets', label: 'Budgets' },
+    { id: 'subscriptions', label: 'Subscriptions', count: upcomingSubs.activeCount },
+    { id: 'accounts', label: 'Accounts', count: accounts.length },
+    { id: 'goals', label: 'Savings Goals', count: savingsGoals.length },
+    { id: 'reports', label: 'Reports' },
+  ];
+
   return (
-    <PageContainer>
+    <AnimatedPage pageKey="Expenses" style={[styles.root, { backgroundColor: semantic.background }]}>
       <PageLockGuard pageId="Expenses" pageTitle="Expense & Budget">
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-          {/* Top Header - Expense & Budget */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.headerTitle}>Expense & Budget</Text>
-              <Text style={styles.headerSubtitle}>Financial tracking & category insights</Text>
-            </View>
-
-            <View style={styles.headerActions}>
-              <TouchableOpacity
-                style={styles.headerIconBtn}
-                onPress={handlePrev}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="chevron-back" size={20} color={colors.primaryLight} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.headerIconBtn}
-                onPress={handleNext}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="chevron-forward" size={20} color={colors.primaryLight} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.headerIconBtn}
-                onPress={() => {
-                  setAlertConfig({
-                    visible: true,
-                    title: 'Spending Notifications',
-                    message: totalSpent > targetBudget * 0.8
-                      ? `Alert: You have reached ${Math.round((totalSpent / targetBudget) * 100)}% of your ${isAllYear ? 'annual' : 'monthly'} budget limit.`
-                      : 'All budget limits and expense reminders are in healthy standing.',
-                    icon: 'notifications-outline',
-                    iconColor: colors.accentOrange,
-                    buttons: [{ text: 'Got It', style: 'primary' }],
-                  });
-                }}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="notifications-outline" size={20} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Dual Filter Controls: Year-wise & Month-wise */}
-          <View style={styles.filterContainer}>
-            {/* Year Selector Chips */}
-            <View style={styles.yearFilterRow}>
-              <Ionicons name="calendar-outline" size={14} color={colors.primaryLight} style={{ marginRight: 8 }} />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearFilterScroll}>
-                {availableYears.map(yr => {
-                  const active = selectedYear === yr;
-                  return (
-                    <TouchableOpacity
-                      key={yr}
-                      style={[styles.yearChip, active && styles.yearChipActive]}
-                      onPress={() => setSelectedYear(yr)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.yearChipText, active && styles.yearChipTextActive]}>{yr}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {/* Month Selector Carousel (All Year + 12 Months) */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthFilterScroll}>
-              {monthOptions.map(opt => {
-                const active = selectedMonth === opt.id;
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    style={[styles.monthChip, active && styles.monthChipActive]}
-                    onPress={() => setSelectedMonth(opt.id)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.monthChipText, active && styles.monthChipTextActive]}>{opt.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Hero Budget & Donut Chart Card */}
-          <View style={styles.budgetHeroCard}>
-            <View style={styles.budgetHeroHeader}>
-              <TouchableOpacity
-                style={styles.budgetHeroTitleRow}
-                onPress={handleNext}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.budgetHeroTitle}>{periodShortName} Budget</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.primaryLight} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.monthNavBtn}
-                onPress={() => {
-                  setEditingExpense(null);
-                  setShowModal(true);
-                }}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="add" size={22} color={colors.primaryLight} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.budgetTotalSpentText}>
-              Total spent:{' '}
-              <Text style={styles.budgetTotalSpentAmount}>
-                ₹{totalSpent.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </Text>
-            </Text>
-
-            {/* Donut Chart with Category Breakdown */}
-            <ExpenseDonutChart
-              categories={categoryBreakdown}
-              totalSpent={totalSpent}
-              currencySymbol="₹"
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingHorizontal: layout.isMobile ? 14 : 24,
+              paddingBottom: layout.isMobile ? 96 : 44,
+            },
+          ]}
+        >
+          <View style={styles.stage}>
+            {/* 1. Page-Specific Financial Header */}
+            <ExpensePageHeader
+              subtitle={`Financial tracking & category insights • ${resolvedRange.label}`}
+              hideAmounts={hideFinancialAmounts}
+              isPageLocked={isExpensesLocked}
+              onToggleHideAmounts={toggleHideFinancialAmounts}
+              onAddExpense={() => openAddTransaction('expense')}
+              onAddIncome={() => openAddTransaction('income')}
+              onOpenBudget={() => openBudgetEditor()}
+              onOpenExport={() => setReportDrawerOpen(true)}
+              onOpenSecurity={() => setSecurityModalOpen(true)}
+              compact={layout.isMobile}
             />
-          </View>
 
-          {/* Total Balance Card */}
-          <View style={styles.totalBalanceCard}>
-            <View style={styles.totalBalanceLeft}>
-              <View style={styles.totalBalanceIconBox}>
-                <Ionicons name="wallet-outline" size={20} color={colors.accentEmerald} />
-              </View>
-              <View>
-                <Text style={styles.totalBalanceTitle}>Total Balance</Text>
-                <Text style={styles.totalBalanceSubtitle}>{isAllYear ? 'Remaining annual budget' : 'Remaining monthly budget'}</Text>
-              </View>
-            </View>
+            {/* 2. Sub-Tabs for Financial Modules */}
+            <AnimatedEntrance delay={45} offsetY={8}>
+              <SegmentedControl
+                options={tabOptions}
+                value={activeTab}
+                moduleKey="expenses"
+                onChange={(v) => {
+                  if (v === 'reports') {
+                    setReportDrawerOpen(true);
+                  } else {
+                    setActiveTab(v as FinanceTabId);
+                  }
+                }}
+                scrollable
+              />
+            </AnimatedEntrance>
 
-            <View style={styles.totalBalanceBadge}>
-              <Text style={styles.totalBalanceValue}>
-                ₹{totalBalance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </Text>
-            </View>
-          </View>
+            {/* 3. Comprehensive Filter Toolbar */}
+            {(activeTab === 'overview' || activeTab === 'transactions') && (
+              <ExpenseFilterToolbar
+                filters={filters}
+                availableYears={availableYears}
+                accounts={accounts}
+                availableTags={availableTags}
+                comparisonPreset={comparisonConfig.preset}
+                periodRangeLabel={resolvedRange.label}
+                isMobile={layout.isMobile}
+                onChangeFilters={updateFilters}
+                onResetFilters={resetFilters}
+                onChangeComparisonPreset={(preset) =>
+                  setComparisonConfig((prev) => ({ ...prev, preset }))
+                }
+              />
+            )}
 
-          {/* Bar Graph Analytics Component (Yearly trend or Monthly comparison) */}
-          <ExpenseBarGraph
-            monthlyPoints={comparisonPoints}
-            categoryBreakdown={categoryBreakdown}
-            currencySymbol="₹"
-            onSelectMonth={monthKey => {
-              const [y, m] = monthKey.split('-');
-              setSelectedYear(y);
-              setSelectedMonth(m);
-            }}
-          />
-
-          {/* Secure with Biometrics Card */}
-          <TouchableOpacity
-            style={styles.biometricCard}
-            onPress={handleBiometricPrompt}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.biometricTitle}>Secure with Biometrics</Text>
-
-            <View style={styles.biometricIconCircle}>
-              <Ionicons name="finger-print" size={38} color={colors.accentCyan} />
-            </View>
-
-            <View style={styles.biometricFooterPill}>
-              <Ionicons name="shield-checkmark" size={12} color={colors.accentCyan} />
-              <Text style={styles.biometricFooterText}>AGENDAX SECURED 🛡️</Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* Transactions List */}
-          <View style={{ marginTop: 4 }}>
-            <Text style={styles.sectionTitle}>
-              Transactions ({displayedItems.length})
-            </Text>
-
-            {displayedItems.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Ionicons
-                  name="wallet-outline"
-                  size={48}
-                  color={colors.textMuted}
-                  style={styles.emptyIcon}
+            {/* 4. Active Tab Content */}
+            {activeTab === 'overview' && (
+              <View style={styles.sectionStack}>
+                <FinancialSummaryRow
+                  totalExpensePaise={totalExpensePaise}
+                  totalIncomePaise={totalIncomePaise}
+                  budgetPaise={budgetSummary.effectiveBudgetPaise}
+                  isBudgetConfigured={budgetSummary.isConfigured}
+                  netCashFlowPaise={netCashFlowPaise}
+                  upcomingPaise={upcomingSubs.totalUpcomingPaise}
+                  upcomingCount={upcomingSubs.upcomingItems.filter((u) => u.daysUntil <= 30).length}
+                  expenseDeltaPct={comparison.expenseDiffPct}
+                  incomeDeltaPct={comparison.incomeDiffPct}
+                  expenseTrendValues={sparkSeries.map((s) => s.expensePaise)}
+                  incomeTrendValues={sparkSeries.map((s) => s.incomePaise)}
+                  hideAmounts={hideFinancialAmounts}
+                  isMobile={layout.isMobile}
+                  onEditBudget={() => openBudgetEditor()}
+                  onPressUpcoming={() => setActiveTab('subscriptions')}
                 />
-                <Text style={styles.emptyTitle}>No expenses recorded</Text>
-                <Text style={styles.emptySub}>
-                  Tap the + button to log your first expense for {formattedPeriodTitle}.
-                </Text>
+
+                <BudgetAndAnalyticsRow
+                  periodLabel={resolvedRange.label}
+                  range={resolvedRange}
+                  budget={budgetSummary.configuredBudget}
+                  effectiveBudgetPaise={budgetSummary.effectiveBudgetPaise}
+                  rolloverBonusPaise={budgetSummary.rolloverBonusPaise}
+                  isBudgetConfigured={budgetSummary.isConfigured}
+                  totalExpensePaise={totalExpensePaise}
+                  allTransactions={expenses}
+                  periodTransactions={filteredTransactions}
+                  selectedCategoryFilter={filters.category}
+                  hideAmounts={hideFinancialAmounts}
+                  isMobile={layout.isMobile}
+                  isTabletPortrait={layout.tier === 'tablet-portrait'}
+                  onSelectCategoryFilter={(cat) => updateFilters({ category: cat })}
+                  onEditBudget={() => openBudgetEditor()}
+                  onOpenCategoryLimits={() => openBudgetEditor()}
+                  onCopyPreviousBudget={
+                    resolvedRange.budgetMonth !== 'ALL'
+                      ? async () => {
+                          await copyPreviousMonthBudget(
+                            resolvedRange.budgetYear,
+                            resolvedRange.budgetMonth as number
+                          );
+                        }
+                      : undefined
+                  }
+                />
+
+                <ComparisonInsightsRow
+                  comparison={comparison}
+                  comparisonConfig={comparisonConfig}
+                  upcomingSubscriptions={upcomingSubs.upcomingItems}
+                  insights={insights}
+                  hideAmounts={hideFinancialAmounts}
+                  isMobile={layout.isMobile}
+                  isTabletPortrait={layout.tier === 'tablet-portrait'}
+                  onChangeComparisonConfig={(patch) =>
+                    setComparisonConfig((prev) => ({ ...prev, ...patch }))
+                  }
+                  onManageSubscriptions={() => setActiveTab('subscriptions')}
+                  onMarkSubscriptionPaid={recordSubscriptionPaymentNow}
+                />
+
+                <TransactionWorkspace
+                  transactions={filteredTransactions}
+                  accounts={accounts}
+                  searchQuery={filters.searchQuery}
+                  hideAmounts={hideFinancialAmounts}
+                  isMobile={layout.isMobile}
+                  isTabletPortrait={layout.tier === 'tablet-portrait'}
+                  onChangeSearch={(q) => updateFilters({ searchQuery: q })}
+                  onEdit={(tx) => {
+                    setEditingTx(tx);
+                    setTxDrawerOpen(true);
+                  }}
+                  onDelete={confirmDeleteTx}
+                  onDuplicate={duplicateExpense}
+                  onBulkDelete={bulkDeleteExpenses}
+                  onBulkCategoryChange={bulkChangeExpenseCategory}
+                  onExportFiltered={handleExportFilteredCSV}
+                  onAddExpense={() => openAddTransaction('expense')}
+                />
               </View>
-            ) : (
-              displayedItems.map(item => {
-                const catColor = EXPENSE_CATEGORY_COLORS[item.category] || colors.primary;
-                const catIcon = (EXPENSE_CATEGORY_ICONS[item.category] as any) || 'pricetag';
+            )}
 
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      setEditingExpense(item);
-                      setShowModal(true);
-                    }}
-                    onLongPress={() => handleDelete(item)}
-                    style={styles.transactionItem}
-                  >
-                    <View style={styles.transactionLeft}>
-                      <View
-                        style={[
-                          styles.transactionIconBox,
-                          { backgroundColor: `${catColor}20`, borderColor: `${catColor}40`, borderWidth: 1 },
-                        ]}
-                      >
-                        <Ionicons name={catIcon} size={20} color={catColor} />
-                      </View>
-                      <View style={styles.transactionDetails}>
-                        <Text style={styles.transactionTitle}>{item.title}</Text>
-                        <Text style={styles.transactionMeta}>
-                          {item.date} • {item.category} {item.paymentMethod ? `• ${item.paymentMethod}` : ''}
-                        </Text>
-                        {/* Transaction ID Badge & Receipt Indicator */}
-                        <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                          {item.transactionId ? (
-                            <TouchableOpacity
-                              onPress={() => handleCopyTxn(item.transactionId!)}
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 6,
-                                backgroundColor: colors.surfaceHighlight,
-                                borderWidth: 1,
-                                borderColor: colors.glassBorder,
-                              }}
-                            >
-                              <Ionicons name="receipt-outline" size={10} color={colors.primaryLight} />
-                              <Text style={{ fontSize: 10, color: colors.primaryLight, fontWeight: '700' }} numberOfLines={1}>
-                                {item.transactionId}
-                              </Text>
-                            </TouchableOpacity>
-                          ) : null}
+            {activeTab === 'transactions' && (
+              <TransactionWorkspace
+                transactions={filteredTransactions}
+                accounts={accounts}
+                searchQuery={filters.searchQuery}
+                hideAmounts={hideFinancialAmounts}
+                isMobile={layout.isMobile}
+                isTabletPortrait={layout.tier === 'tablet-portrait'}
+                onChangeSearch={(q) => updateFilters({ searchQuery: q })}
+                onEdit={(tx) => {
+                  setEditingTx(tx);
+                  setTxDrawerOpen(true);
+                }}
+                onDelete={confirmDeleteTx}
+                onDuplicate={duplicateExpense}
+                onBulkDelete={bulkDeleteExpenses}
+                onBulkCategoryChange={bulkChangeExpenseCategory}
+                onExportFiltered={handleExportFilteredCSV}
+                onAddExpense={() => openAddTransaction('expense')}
+              />
+            )}
 
-                          {item.receiptUri ? (
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 6,
-                                backgroundColor: `${colors.accentEmerald}20`,
-                                borderWidth: 1,
-                                borderColor: `${colors.accentEmerald}40`,
-                              }}
-                            >
-                              <Ionicons name="image-outline" size={10} color={colors.accentEmerald} />
-                              <Text style={{ fontSize: 10, color: colors.accentEmerald, fontWeight: '700' }}>
-                                Screenshot Attached
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                      </View>
-                    </View>
+            {activeTab === 'budgets' && (
+              <BudgetsPanel
+                year={resolvedRange.budgetYear}
+                selectedMonth={
+                  resolvedRange.budgetMonth === 'ALL'
+                    ? new Date().getMonth() + 1
+                    : resolvedRange.budgetMonth
+                }
+                budgets={budgets}
+                categoryBudgets={categoryBudgets}
+                transactions={expenses}
+                hideAmounts={hideFinancialAmounts}
+                onSelectMonthToEdit={(y, m) => openBudgetEditor(y, m)}
+              />
+            )}
 
-                    <Text style={styles.transactionAmount}>-₹{item.amount.toFixed(2)}</Text>
-                  </TouchableOpacity>
-                );
-              })
+            {activeTab === 'subscriptions' && (
+              <SubscriptionsPanel
+                subscriptions={subscriptions}
+                hideAmounts={hideFinancialAmounts}
+                isMobile={layout.isMobile}
+                onAddNew={() => {
+                  setEditingSub(null);
+                  setSubDrawerOpen(true);
+                }}
+                onEdit={(sub) => {
+                  setEditingSub(sub);
+                  setSubDrawerOpen(true);
+                }}
+                onUpdateStatus={handleUpdateSubStatus}
+                onDelete={deleteSubscription}
+                onMarkPaid={recordSubscriptionPaymentNow}
+              />
+            )}
+
+            {activeTab === 'accounts' && (
+              <AccountsPanel
+                accounts={accounts}
+                transactions={expenses}
+                hideAmounts={hideFinancialAmounts}
+                onSaveAccount={saveAccount}
+                onDeleteAccount={deleteAccount}
+                onOpenTransfer={() => openAddTransaction('transfer')}
+              />
+            )}
+
+            {activeTab === 'goals' && (
+              <SavingsGoalsPanel
+                goals={savingsGoals}
+                contributions={savingsContributions}
+                hideAmounts={hideFinancialAmounts}
+                onSaveGoal={saveSavingsGoal}
+                onDeleteGoal={deleteSavingsGoal}
+                onAddContribution={addSavingsContribution}
+              />
             )}
           </View>
         </ScrollView>
 
-        {/* Floating Add Action */}
-        <FloatingActionButton
-          onPress={() => {
-            setEditingExpense(null);
-            setShowModal(true);
-          }}
-        />
-
-        {/* Expense Form Modal */}
-        <ExpenseFormModal
-          visible={showModal}
-          expense={editingExpense}
+        {/* Adaptive Drawers / Bottom Sheets */}
+        <TransactionDrawer
+          visible={txDrawerOpen}
+          initialItem={editingTx}
+          initialType={defaultTxType}
+          accounts={accounts}
           onClose={() => {
-            setShowModal(false);
-            setEditingExpense(null);
+            setTxDrawerOpen(false);
+            setEditingTx(null);
           }}
-          onSave={data => {
-            if (editingExpense) {
-              updateExpense({ ...editingExpense, ...data });
-            } else {
-              addExpense(data);
-            }
-          }}
+          onSave={handleSaveTransaction}
         />
 
-        {/* Custom Liquid Glass Alert Modal */}
+        <BudgetDrawer
+          visible={budgetDrawerOpen}
+          initialYear={budgetTargetYM.year}
+          initialMonth={budgetTargetYM.month}
+          budgets={budgets}
+          categoryBudgets={categoryBudgets}
+          onClose={() => setBudgetDrawerOpen(false)}
+          onSave={saveMonthlyBudget}
+          onDelete={deleteMonthlyBudget}
+          onCopyPreviousMonth={copyPreviousMonthBudget}
+          onApplyToFutureMonths={applyBudgetToFutureMonths}
+        />
+
+        <SubscriptionDrawer
+          visible={subDrawerOpen}
+          initialItem={editingSub}
+          accounts={accounts}
+          onClose={() => {
+            setSubDrawerOpen(false);
+            setEditingSub(null);
+          }}
+          onSave={saveSubscription}
+          onDelete={deleteSubscription}
+        />
+
+        <FinancialReportDrawer
+          visible={reportDrawerOpen}
+          periodLabel={resolvedRange.label}
+          transactions={filteredTransactions}
+          subscriptions={subscriptions}
+          budget={budgetSummary.configuredBudget}
+          onClose={() => setReportDrawerOpen(false)}
+        />
+
+        <SecuritySettingsModal
+          visible={securityModalOpen}
+          onClose={() => setSecurityModalOpen(false)}
+        />
+
         <CustomAlertModal
           visible={alertConfig.visible}
           title={alertConfig.title}
@@ -507,9 +652,23 @@ export const ExpensesScreen: React.FC = () => {
           icon={alertConfig.icon}
           iconColor={alertConfig.iconColor}
           buttons={alertConfig.buttons}
-          onClose={() => setAlertConfig(prev => ({ ...prev, visible: false }))}
+          onClose={() => setAlertConfig((prev) => ({ ...prev, visible: false }))}
         />
       </PageLockGuard>
-    </PageContainer>
+    </AnimatedPage>
   );
 };
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scrollContent: { paddingTop: 18 },
+  stage: {
+    width: '100%',
+    maxWidth: 1380,
+    alignSelf: 'center',
+    gap: 14,
+  },
+  sectionStack: {
+    gap: 14,
+  },
+});

@@ -2,11 +2,16 @@
   "expo": {
     "name": "AgendaX",
     "slug": "agendax",
-    "version": "1.03",
-    "orientation": "portrait",
+    "version": "1.04",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#0B0F19",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F0F4FA",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F0F4FA"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.agendax.app"
@@ -29,7 +34,8 @@
       "expo-status-bar",
       "expo-notifications",
       "expo-sqlite",
-      "expo-audio"
+      "expo-audio",
+      "expo-font"
     ]
   }
 }

@@ -23,7 +23,7 @@ export const STORAGE_KEYS = {
 };
 
 export const defaultSettings: AppSettings = {
-  theme: 'dark',
+  theme: 'light',
   notificationsEnabled: true,
   hapticFeedback: true,
   defaultPriority: 'medium',

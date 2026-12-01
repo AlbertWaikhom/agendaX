@@ -1,78 +1,82 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import {
-  View,
-  ScrollView,
-  Animated,
-  Easing,
-  StyleSheet,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Platform, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { BellRing, CalendarDays, Check, Wallet } from 'lucide-react-native';
+
 import { useTheme } from '../../context/ThemeContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { TaskService } from '../../services/taskService';
-import { EventService } from '../../services/eventService';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { ExpenseService } from '../../services/expenseService';
-import { getTodayDateString } from '../../utils';
+import { TaskService } from '../../services/taskService';
+import { getTodayDateString, formatTimePretty } from '../../utils';
 import { getTimeOfDayConfig, TimeOfDayPeriod } from '../../utils/timeOfDay';
-import { PageContainer } from '../../../components/page/PageContainer';
-import { ScenicHeader } from '../../components/dashboard/ScenicHeader';
-import { StatCardsRow } from '../../components/dashboard/StatCardsRow';
+import { EventItem, NoteItem, TaskItem } from '../../types';
+
+import { GreetingHero } from '../../components/dashboard/GreetingHero';
+import { AnimatedStatCard } from '../../components/dashboard/AnimatedStatCard';
 import { DailyFocusCard } from '../../components/dashboard/DailyFocusCard';
-import { QuickActionsBar } from '../../components/dashboard/QuickActionsBar';
-import { TodayScheduleSection } from '../../components/dashboard/TodayScheduleSection';
-import { ScheduleItemData } from '../../components/dashboard/TodayScheduleItem';
-import { QuickSearchModal } from '../../components/dashboard/QuickSearchModal';
-import { FloatingActionButton } from '../../components/common/FloatingActionButton';
-import { QuickCreateModal } from '../../components/quickAction/QuickCreateModal';
+import { CalendarWidget } from '../../components/dashboard/CalendarWidget';
+import { QuickActionPanel } from '../../components/dashboard/QuickActionPanel';
+import { ScheduleTimeline, TimelineActivityItem } from '../../components/dashboard/ScheduleTimeline';
+import { MonthlyExpenseChart } from '../../components/dashboard/MonthlyExpenseChart';
+import { MonthlyOverview } from '../../components/dashboard/MonthlyOverview';
+import { TaskProgressChart } from '../../components/dashboard/TaskProgressChart';
+import { QuickNotesWidget } from '../../components/dashboard/QuickNotesWidget';
+import {
+  RecentUrlsWidget,
+  UpcomingDeadlinesWidget,
+} from '../../components/dashboard/RecentUrlsDeadlinesWidget';
+import { ResponsiveDashboardGrid } from '../../components/dashboard/ResponsiveDashboardGrid';
+import { AnimatedPage } from '../../components/animations';
+
 import { TaskFormModal } from '../../components/tasks/TaskFormModal';
 import { EventFormModal } from '../../components/events/EventFormModal';
-import { UrlFormModal } from '../../components/urls/UrlFormModal';
 import { ExpenseFormModal } from '../../components/expenses/ExpenseFormModal';
 import { NoteFormModal } from '../../components/notepad/NoteFormModal';
+import { NoteDetailsModal } from '../../components/notepad/NoteDetailsModal';
 import { EventDetailsModal } from '../../components/events/EventDetailsModal';
 import { TaskDetailsModal } from '../../components/tasks/TaskDetailsModal';
 import { CustomAlertModal, AlertButton } from '../../components/common/CustomAlertModal';
-import { useTour } from '../../context/TourContext';
-import { EventItem, TaskItem } from '../../types';
+
+import { createDashboardStyles } from './DashboardScreen.styles';
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { colors } = useTheme();
-  const { registerTarget, startTour, isTourActive } = useTour();
-
-  const headerRef = useRef<View>(null);
-  const statsRef = useRef<View>(null);
-  const progressRef = useRef<View>(null);
-  const quickActionsRef = useRef<View>(null);
-  const fabRef = useRef<View>(null);
+  const layout = useResponsiveLayout();
+  const { semantic, colors } = useTheme();
+  const styles = useMemo(() => createDashboardStyles(layout), [layout]);
 
   const {
     user,
     tasks,
     events,
     expenses,
+    urls,
+    notes,
     settings,
-    unreadNotificationsCount,
     toggleTask,
     addTask,
     updateTask,
+    deleteTask,
     addEvent,
     updateEvent,
-    addUrl,
+    deleteEvent,
     addExpense,
     addNote,
-    deleteEvent,
-    deleteTask,
+    updateNote,
+    deleteNote,
+    togglePinNote,
+    updateSettings,
   } = useWorkspace();
 
-  // Modals state
-  const [showQuickModal, setShowQuickModal] = useState(false);
-  const [showSearchModal, setShowSearchModal] = useState(false);
+  const todayStr = getTodayDateString();
+  const currentMonthKey = todayStr.substring(0, 7);
+
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(todayStr);
   const [showTaskModal, setShowTaskModal] = useState(false);
+  const [taskModalReminderDefault, setTaskModalReminderDefault] = useState(false);
   const [showEventModal, setShowEventModal] = useState(false);
-  const [showUrlModal, setShowUrlModal] = useState(false);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showNoteModal, setShowNoteModal] = useState(false);
 
@@ -84,28 +88,14 @@ export const DashboardScreen: React.FC = () => {
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [showTaskDetails, setShowTaskDetails] = useState(false);
 
-  // Time of day cycling / dynamic state
+  const [selectedNote, setSelectedNote] = useState<NoteItem | null>(null);
+  const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
+  const [showNoteDetails, setShowNoteDetails] = useState(false);
+
   const [currentPeriodOverride, setCurrentPeriodOverride] = useState<TimeOfDayPeriod | null>(null);
-
-  const timeConfig = useMemo(() => {
-    const baseConfig = getTimeOfDayConfig(new Date());
-    if (!currentPeriodOverride) return baseConfig;
-
-    // Cycle through periods if manually toggled
-    const mockDate = new Date();
-    if (currentPeriodOverride === 'morning') mockDate.setHours(8);
-    else if (currentPeriodOverride === 'afternoon') mockDate.setHours(14);
-    else if (currentPeriodOverride === 'evening') mockDate.setHours(19);
-    else if (currentPeriodOverride === 'night') mockDate.setHours(23);
-    return getTimeOfDayConfig(mockDate);
-  }, [currentPeriodOverride]);
-
-  const handleCycleWeatherTime = () => {
-    const sequence: TimeOfDayPeriod[] = ['evening', 'night', 'morning', 'afternoon'];
-    const current = timeConfig.period;
-    const nextIdx = (sequence.indexOf(current) + 1) % sequence.length;
-    setCurrentPeriodOverride(sequence[nextIdx]);
-  };
+  const [isOffline, setIsOffline] = useState<boolean>(
+    Platform.OS === 'web' && typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
 
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
@@ -119,153 +109,187 @@ export const DashboardScreen: React.FC = () => {
     title: '',
   });
 
-  // Animated Entrance Values (GSAP-style cascade)
-  const scrollY = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
-  const fadeHeader = useRef(new Animated.Value(0)).current;
-  const slideHeader = useRef(new Animated.Value(-16)).current;
+  const timeConfig = useMemo(() => {
+    const baseConfig = getTimeOfDayConfig(new Date());
+    if (!currentPeriodOverride) return baseConfig;
+    const mockDate = new Date();
+    if (currentPeriodOverride === 'morning') mockDate.setHours(8);
+    else if (currentPeriodOverride === 'afternoon') mockDate.setHours(14);
+    else if (currentPeriodOverride === 'evening') mockDate.setHours(18);
+    else if (currentPeriodOverride === 'night') mockDate.setHours(22);
+    return getTimeOfDayConfig(mockDate);
+  }, [currentPeriodOverride]);
 
-  const fadeStats = useRef(new Animated.Value(0)).current;
-  const slideStats = useRef(new Animated.Value(20)).current;
+  const handleCycleWeatherTime = () => {
+    const sequence: TimeOfDayPeriod[] = ['morning', 'afternoon', 'evening', 'night'];
+    const nextIdx = (sequence.indexOf(timeConfig.period) + 1) % sequence.length;
+    setCurrentPeriodOverride(sequence[nextIdx]);
+  };
 
-  const fadeProductivity = useRef(new Animated.Value(0)).current;
-  const slideProductivity = useRef(new Animated.Value(20)).current;
+  const formattedTodayDate = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      }),
+    []
+  );
 
-  const fadeQuickActions = useRef(new Animated.Value(0)).current;
-  const slideQuickActions = useRef(new Animated.Value(20)).current;
+  const activeTasks = useMemo(() => tasks.filter((t) => !t.archived), [tasks]);
+  const taskStats = useMemo(() => TaskService.getStats(activeTasks), [activeTasks]);
 
-  const fadeSchedule = useRef(new Animated.Value(0)).current;
-  const slideSchedule = useRef(new Animated.Value(20)).current;
+  const todayTasks = useMemo(
+    () => activeTasks.filter((t) => t.dueDate === todayStr),
+    [activeTasks, todayStr]
+  );
+  const hasTodayTasks = todayTasks.length > 0;
+  const focusCompleted = hasTodayTasks ? taskStats.todayCompleted : taskStats.totalCompleted;
+  const focusTotal = hasTodayTasks ? taskStats.todayTotal : taskStats.total;
+  const focusPending = hasTodayTasks
+    ? Math.max(taskStats.todayTotal - taskStats.todayCompleted, 0)
+    : taskStats.pending;
 
-  const todayStr = getTodayDateString();
-  const currentMonthKey = todayStr.substring(0, 7);
+  // Weekly comparison vs last week (tasks completed in last 7 days vs prior 7 days)
+  const weeklyDelta = useMemo(() => {
+    const now = Date.now();
+    const dayMs = 86400000;
+    const curWeek = activeTasks.filter((t) => {
+      if (!t.completed || !t.completedAt) return false;
+      const diff = now - new Date(t.completedAt).getTime();
+      return diff >= 0 && diff < 7 * dayMs;
+    }).length;
+    const prevWeek = activeTasks.filter((t) => {
+      if (!t.completed || !t.completedAt) return false;
+      const diff = now - new Date(t.completedAt).getTime();
+      return diff >= 7 * dayMs && diff < 14 * dayMs;
+    }).length;
+    if (prevWeek === 0) return null;
+    return Math.round(((curWeek - prevWeek) / prevWeek) * 100);
+  }, [activeTasks]);
 
-  const taskStats = TaskService.getStats(tasks);
-  const todayEvents = events.filter(e => e.date === todayStr);
-  const todayTasks = tasks.filter(t => t.dueDate === todayStr);
+  const upcomingEvents = useMemo(
+    () =>
+      events
+        .filter((e) => e.date >= todayStr)
+        .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)),
+    [events, todayStr]
+  );
+
+  const nearestEventLabel = useMemo(() => {
+    if (upcomingEvents.length === 0) return 'No upcoming events';
+    const next = upcomingEvents[0];
+    return `${next.name} · ${formatTimePretty(next.startTime)}`;
+  }, [upcomingEvents]);
 
   const monthlyExpenseTotal = useMemo(
-    () => ExpenseService.getMonthlyTotal(expenses, currentMonthKey),
+    () => Math.round(ExpenseService.getMonthlyTotal(expenses, currentMonthKey)),
     [expenses, currentMonthKey]
   );
 
-  const activeAlarmsCount = useMemo(
+  const miniExpenseBars = useMemo(
     () =>
-      tasks.filter(t => t.reminderEnabled && !t.completed).length +
-      events.filter(e => e.reminderEnabled && e.date >= todayStr).length,
-    [tasks, events, todayStr]
+      ExpenseService.getMonthOverMonthComparison(expenses, currentMonthKey, 4).map(
+        (p) => p.total
+      ),
+    [expenses, currentMonthKey]
   );
 
-  const todayCompletedCount = todayTasks.filter(t => t.completed).length;
-  const todayTotalCount = todayTasks.length;
+  const expenseCategories = useMemo(
+    () => ExpenseService.getCategoryBreakdown(expenses, currentMonthKey),
+    [expenses, currentMonthKey]
+  );
 
-  const completionRate = todayTotalCount > 0
-    ? Math.round((todayCompletedCount / todayTotalCount) * 100)
-    : taskStats.total > 0
-      ? Math.round((taskStats.totalCompleted / taskStats.total) * 100)
-      : 0;
+  const activeAlarmsList = useMemo(() => {
+    const taskAlarms = activeTasks
+      .filter((t) => t.reminderEnabled && !t.completed)
+      .map((t) => ({
+        sortKey: `${t.dueDate || todayStr} ${t.dueTime || '12:00'}`,
+        timeLabel: t.dueTime ? formatTimePretty(t.dueTime) : t.dueDate,
+      }));
+    const eventAlarms = events
+      .filter((e) => e.reminderEnabled && e.date >= todayStr)
+      .map((e) => ({
+        sortKey: `${e.date} ${e.startTime || '09:00'}`,
+        timeLabel: e.startTime ? formatTimePretty(e.startTime) : e.date,
+      }));
+    return [...taskAlarms, ...eventAlarms].sort((a, b) =>
+      a.sortKey.localeCompare(b.sortKey)
+    );
+  }, [activeTasks, events, todayStr]);
 
-  const formattedTodayDate = useMemo(() => {
-    const d = new Date();
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  }, []);
+  const nextAlarmSubtitle =
+    activeAlarmsList.length > 0
+      ? `Next: ${activeAlarmsList[0].timeLabel}`
+      : 'No active alarms';
 
-  const scheduleItems: ScheduleItemData[] = useMemo(() => [
-    ...todayTasks.map(t => ({
-      id: t.id,
-      type: 'task' as const,
-      title: t.title,
-      time: t.dueTime,
-      category: t.category,
-      priority: t.priority,
-      completed: t.completed,
-    })),
-    ...todayEvents.map(e => ({
-      id: e.id,
-      type: 'event' as const,
-      title: e.name,
-      time: e.startTime,
-      endTime: e.endTime,
-      category: (e as any).category || 'General',
-      location: e.location,
-    })),
-  ].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99')), [todayTasks, todayEvents]);
+  const scheduleItems: TimelineActivityItem[] = useMemo(
+    () =>
+      [
+        ...todayTasks.map((t) => ({
+          id: t.id,
+          type: 'task' as const,
+          title: t.title,
+          description: t.description,
+          time: t.dueTime,
+          category: t.category,
+          priority: t.priority,
+          status: t.status,
+          completed: t.completed,
+        })),
+        ...events
+          .filter((e) => e.date === todayStr)
+          .map((e) => ({
+            id: e.id,
+            type: 'event' as const,
+            title: e.name,
+            description: e.description,
+            time: e.startTime,
+            endTime: e.endTime,
+            location: e.location,
+            color: e.color,
+          })),
+      ].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99')),
+    [events, todayStr, todayTasks]
+  );
 
-  // Entrance animation (GSAP stagger)
-  useEffect(() => {
-    Animated.stagger(65, [
-      Animated.parallel([
-        Animated.timing(fadeHeader, { toValue: 1, duration: 420, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideHeader, { toValue: 0, duration: 420, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-      ]),
-      Animated.parallel([
-        Animated.timing(fadeStats, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideStats, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-      ]),
-      Animated.parallel([
-        Animated.timing(fadeProductivity, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideProductivity, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-      ]),
-      Animated.parallel([
-        Animated.timing(fadeQuickActions, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideQuickActions, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-      ]),
-      Animated.parallel([
-        Animated.timing(fadeSchedule, { toValue: 1, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-        Animated.timing(slideSchedule, { toValue: 0, duration: 450, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-      ]),
-    ]).start();
-  }, []);
+  const currencySymbol = settings.currencySymbol || '₹';
 
-  // Guided product tour on first app launch
-  useEffect(() => {
-    if (settings && settings.hasCompletedTour === false && !isTourActive) {
-      const timer = setTimeout(() => {
-        startTour();
-      }, 700);
-      return () => clearTimeout(timer);
-    }
-  }, [settings?.hasCompletedTour, isTourActive, startTour]);
-
-  const handleScheduleItemPress = (item: ScheduleItemData) => {
-    Haptics.selectionAsync().catch(() => {});
-    if (item.type === 'event') {
-      const found = events.find(e => e.id === item.id);
-      if (found) {
-        setSelectedEvent(found);
-        setShowEventDetails(true);
-      }
-    } else {
-      const found = tasks.find(t => t.id === item.id);
-      if (found) {
-        setSelectedTask(found);
-        setShowTaskDetails(true);
-      }
-    }
+  const openNewTask = (withAlarm = false) => {
+    setEditingTask(null);
+    setTaskModalReminderDefault(withAlarm);
+    setShowTaskModal(true);
   };
 
   const confirmDeleteTask = (task: TaskItem) => {
     setAlertConfig({
       visible: true,
       title: 'Delete Task',
-      message: `Are you sure you want to delete "${task.title}"? This action cannot be undone.`,
+      message: `Are you sure you want to delete "${task.title}"?`,
       icon: 'trash-outline',
       iconColor: colors.error,
       buttons: [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete Task',
+          text: 'Delete',
           style: 'destructive',
-          icon: 'trash-outline',
           onPress: () => {
             deleteTask(task.id);
             if (selectedTask?.id === task.id) {
               setShowTaskDetails(false);
               setSelectedTask(null);
-            }
-            if (editingTask?.id === task.id) {
-              setShowTaskModal(false);
-              setEditingTask(null);
             }
           },
         },
@@ -277,24 +301,19 @@ export const DashboardScreen: React.FC = () => {
     setAlertConfig({
       visible: true,
       title: 'Delete Event',
-      message: `Are you sure you want to delete "${event.name}"? This action cannot be undone.`,
+      message: `Are you sure you want to delete "${event.name}"?`,
       icon: 'trash-outline',
       iconColor: colors.error,
       buttons: [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete Event',
+          text: 'Delete',
           style: 'destructive',
-          icon: 'trash-outline',
           onPress: () => {
             deleteEvent(event.id);
             if (selectedEvent?.id === event.id) {
               setShowEventDetails(false);
               setSelectedEvent(null);
-            }
-            if (editingEvent?.id === event.id) {
-              setShowEventModal(false);
-              setEditingEvent(null);
             }
           },
         },
@@ -302,207 +321,355 @@ export const DashboardScreen: React.FC = () => {
     });
   };
 
-  const handleScheduleItemDelete = (item: ScheduleItemData) => {
+  const handleScheduleItemPress = (item: TimelineActivityItem) => {
+    if (item.type === 'event') {
+      const found = events.find((e) => e.id === item.id);
+      if (found) {
+        setSelectedEvent(found);
+        setShowEventDetails(true);
+      }
+    } else {
+      const found = tasks.find((t) => t.id === item.id);
+      if (found) {
+        setSelectedTask(found);
+        setShowTaskDetails(true);
+      }
+    }
+  };
+
+  const handleScheduleItemDelete = (item: TimelineActivityItem) => {
     if (item.type === 'task') {
-      const target = tasks.find(t => t.id === item.id);
+      const target = tasks.find((t) => t.id === item.id);
       if (target) confirmDeleteTask(target);
     } else {
-      const target = events.find(e => e.id === item.id);
+      const target = events.find((e) => e.id === item.id);
       if (target) confirmDeleteEvent(target);
     }
   };
 
+  const budgetSubLabel =
+    settings.monthlyBudget && settings.monthlyBudget > 0
+      ? `${Math.round((monthlyExpenseTotal / settings.monthlyBudget) * 100)}% of budget`
+      : 'This month';
+
+  const statCards = [
+    {
+      key: 'tasks',
+      title: "Today's Tasks",
+      value: taskStats.todayCompleted,
+      secondaryValueLabel: `/ ${taskStats.todayTotal}`,
+      progressRatio:
+        taskStats.todayTotal > 0 ? taskStats.todayCompleted / taskStats.todayTotal : 0,
+      accentType: 'tasks' as const,
+      icon: <Check size={17} color={semantic.taskAccent} strokeWidth={2.5} />,
+      onPress: () => navigation.navigate('Tasks'),
+    },
+    {
+      key: 'events',
+      title: 'Upcoming Events',
+      value: upcomingEvents.length,
+      subtitle: nearestEventLabel,
+      accentType: 'events' as const,
+      icon: <CalendarDays size={17} color={semantic.eventAccent} strokeWidth={2.2} />,
+      onPress: () => navigation.navigate('Events'),
+    },
+    {
+      key: 'expenses',
+      title: 'Monthly Expenses',
+      value: monthlyExpenseTotal,
+      valuePrefix: currencySymbol,
+      subtitle: budgetSubLabel,
+      miniBars: miniExpenseBars,
+      accentType: 'expenses' as const,
+      icon: <Wallet size={17} color={semantic.expenseAccent} strokeWidth={2.2} />,
+      onPress: () => navigation.navigate('Expenses'),
+    },
+    {
+      key: 'alarms',
+      title: 'Active Alarms',
+      value: activeAlarmsList.length,
+      subtitle: nextAlarmSubtitle,
+      accentType: 'alarms' as const,
+      icon: <BellRing size={17} color={semantic.alarmAccent} strokeWidth={2.2} />,
+      onPress: () => navigation.navigate('Alarms'),
+    },
+  ];
+
+  const statsSection = (
+    <View style={layout.isMobile ? styles.statGrid2x2 : styles.statGridRow4}>
+      {statCards.map((card, idx) => (
+        <AnimatedStatCard
+          key={card.key}
+          title={card.title}
+          value={card.value}
+          valuePrefix={card.valuePrefix}
+          secondaryValueLabel={card.secondaryValueLabel}
+          subtitle={card.subtitle}
+          progressRatio={card.progressRatio}
+          miniBars={card.miniBars}
+          accentType={card.accentType}
+          icon={card.icon}
+          delay={60 + idx * 45}
+          compact={layout.isMobile}
+          onPress={card.onPress}
+          style={layout.isMobile ? styles.statCardHalf : styles.statCardQuarter}
+        />
+      ))}
+    </View>
+  );
+
+  const focusSection = (
+    <DailyFocusCard
+      completedTasks={focusCompleted}
+      pendingTasks={focusPending}
+      overdueTasks={taskStats.overdue}
+      totalTasks={focusTotal}
+      completionRate={taskStats.progressPercentage}
+      weeklyDelta={weeklyDelta}
+      hasTodayTasks={hasTodayTasks}
+      compact={layout.isMobile}
+      onPress={() => navigation.navigate('Tasks')}
+    />
+  );
+
+  const quickActionsSection = (
+    <QuickActionPanel
+      isMobile={layout.isMobile}
+      compact={layout.isMobile}
+      onPressNewTask={() => openNewTask(false)}
+      onPressAddExpense={() => setShowExpenseModal(true)}
+      onPressNewEvent={() => {
+        setEditingEvent(null);
+        setShowEventModal(true);
+      }}
+      onPressNewNote={() => {
+        setEditingNote(null);
+        setShowNoteModal(true);
+      }}
+      onPressSetAlarm={() => openNewTask(true)}
+    />
+  );
+
+  const calendarSection = (
+    <CalendarWidget
+      tasks={tasks}
+      events={events}
+      selectedDate={selectedCalendarDate}
+      onSelectDate={setSelectedCalendarDate}
+      onOpenCalendar={() => navigation.navigate('Events')}
+      isMobile={layout.isMobile}
+      compact={layout.isMobile}
+    />
+  );
+
+  const scheduleSection = (
+    <ScheduleTimeline
+      items={scheduleItems}
+      compact={layout.isMobile}
+      fillHeight={!layout.isMobile}
+      onPressManage={() => navigation.navigate('Tasks')}
+      onPressCreateTask={() => openNewTask(false)}
+      onPressItem={handleScheduleItemPress}
+      onToggleTask={toggleTask}
+      onDeleteItem={handleScheduleItemDelete}
+    />
+  );
+
+  const expensesSection = (
+    <MonthlyExpenseChart
+      categories={expenseCategories}
+      totalSpent={monthlyExpenseTotal}
+      monthlyBudget={settings.monthlyBudget}
+      currencySymbol={currencySymbol}
+      compact={layout.isMobile}
+      onSaveBudget={(budget) => updateSettings({ monthlyBudget: budget })}
+      onPressAddExpense={() => setShowExpenseModal(true)}
+    />
+  );
+
+  const overviewSection = (
+    <MonthlyOverview
+      tasks={activeTasks}
+      events={events}
+      expenses={expenses}
+      currencySymbol={currencySymbol}
+      compact={layout.isMobile}
+    />
+  );
+
+  const progressChartSection = (
+    <TaskProgressChart tasks={activeTasks} compact={layout.isMobile} fillHeight={!layout.isMobile} />
+  );
+
+  const quickNotesSection = (
+    <QuickNotesWidget
+      notes={notes}
+      compact={layout.isMobile}
+      fillHeight={!layout.isMobile}
+      onViewAll={() => navigation.navigate('Notepad')}
+      onCreateNote={() => {
+        setEditingNote(null);
+        setShowNoteModal(true);
+      }}
+      onOpenNote={(note) => {
+        setSelectedNote(note);
+        setShowNoteDetails(true);
+      }}
+      onTogglePin={togglePinNote}
+      onDeleteNote={deleteNote}
+    />
+  );
+
+  const deadlinesSection = (
+    <UpcomingDeadlinesWidget
+      tasks={activeTasks}
+      compact={layout.isMobile}
+      fillHeight={!layout.isMobile}
+      onPressTask={(task) => {
+        setSelectedTask(task);
+        setShowTaskDetails(true);
+      }}
+      onViewAll={() => navigation.navigate('Tasks')}
+    />
+  );
+
+  const urlsSection = (
+    <RecentUrlsWidget
+      urls={urls}
+      compact={layout.isMobile}
+      fillHeight={!layout.isMobile}
+      onPressUrl={() => navigation.navigate('URLs')}
+      onViewAll={() => navigation.navigate('URLs')}
+    />
+  );
+
   return (
-    <PageContainer noPadding withTopInset={false}>
-      <Animated.ScrollView
+    <AnimatedPage pageKey="Home" style={[styles.root, { backgroundColor: semantic.background }]}>
+      <ScrollView
         showsVerticalScrollIndicator={false}
-        decelerationRate="normal"
-        scrollEventThrottle={16}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
-        )}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* 1. Scenic Mountain Illustration Header with Weather & Profile Controls */}
-        <Animated.View
-          ref={headerRef}
-          collapsable={false}
-          onLayout={() => {
-            headerRef.current?.measureInWindow((x, y, width, height) => {
-              if (width > 0 && height > 0) registerTarget('header', { x, y, width, height });
-            });
-          }}
-          style={{
-            opacity: fadeHeader,
-            transform: [{ translateY: slideHeader }],
-          }}
-        >
-          <ScenicHeader
+        <View style={styles.stage}>
+          <GreetingHero
             timeConfig={timeConfig}
-            userName={user?.name || 'Albert'}
-            avatarUri={user?.avatarUri}
-            unreadNotificationsCount={unreadNotificationsCount}
+            userName={user?.name || 'Friend'}
             formattedDate={formattedTodayDate}
-            scrollY={scrollY}
-            onPressSearch={() => setShowSearchModal(true)}
-            onPressNotifications={() => navigation.navigate('Notifications')}
-            onPressProfile={() => navigation.navigate('More')}
+            pendingTasksCount={taskStats.pending}
+            upcomingEventsCount={upcomingEvents.length}
+            isOffline={isOffline}
+            compact={layout.isMobile}
             onPressWeather={handleCycleWeatherTime}
           />
-        </Animated.View>
 
-        {/* 2. Four Pastel Stat Cards (Today's Tasks, Upcoming Events, Monthly Spend, Active Alarms) */}
-        <Animated.View
-          ref={statsRef}
-          collapsable={false}
-          onLayout={() => {
-            statsRef.current?.measureInWindow((x, y, width, height) => {
-              if (width > 0 && height > 0) registerTarget('bento', { x, y, width, height });
-            });
-          }}
-          style={{
-            opacity: fadeStats,
-            transform: [{ translateY: slideStats }],
-          }}
-        >
-          <StatCardsRow
-            todayTasksCount={todayCompletedCount}
-            todayTasksTotal={todayTotalCount > 0 ? todayTotalCount : 2}
-            upcomingEventsCount={events.length > 0 ? events.length : 1}
-            monthlySpendFormatted={`${settings.currencySymbol || '₹'}${monthlyExpenseTotal > 0 ? monthlyExpenseTotal.toLocaleString() : '17,016'}`}
-            activeAlarmsCount={activeAlarmsCount > 0 ? activeAlarmsCount : 1}
-            onPressTasks={() => navigation.navigate('Tasks')}
-            onPressEvents={() => navigation.navigate('Events')}
-            onPressExpenses={() => navigation.navigate('Expenses')}
-            onPressAlarms={() => navigation.navigate('Tasks')}
-          />
-        </Animated.View>
+          {statsSection}
 
-        {/* 3. Daily Focus & Productivity Card */}
-        <Animated.View
-          ref={progressRef}
-          collapsable={false}
-          onLayout={() => {
-            progressRef.current?.measureInWindow((x, y, width, height) => {
-              if (width > 0 && height > 0) registerTarget('progress', { x, y, width, height });
-            });
-          }}
-          style={{
-            opacity: fadeProductivity,
-            transform: [{ translateY: slideProductivity }],
-          }}
-        >
-          <DailyFocusCard
-            completedTasks={todayCompletedCount}
-            totalTasks={todayTotalCount > 0 ? todayTotalCount : 2}
-            completionRate={completionRate}
-            onPress={() => navigation.navigate('Tasks')}
-          />
-        </Animated.View>
+          {layout.isSplitLayout ? (
+            <>
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1.55}
+                rightFlex={1}
+                left={
+                  <View style={styles.colStack}>
+                    {focusSection}
+                    {quickActionsSection}
+                  </View>
+                }
+                right={calendarSection}
+              />
 
-        {/* 4. Quick Actions Capsule Bar (New Task, Add Expense, New Event, New Note) */}
-        <Animated.View
-          ref={quickActionsRef}
-          collapsable={false}
-          style={{
-            opacity: fadeQuickActions,
-            transform: [{ translateY: slideQuickActions }],
-          }}
-        >
-          <QuickActionsBar
-            onPressNewTask={() => {
-              setEditingTask(null);
-              setShowTaskModal(true);
-            }}
-            onPressAddExpense={() => setShowExpenseModal(true)}
-            onPressNewEvent={() => {
-              setEditingEvent(null);
-              setShowEventModal(true);
-            }}
-            onPressNewNote={() => setShowNoteModal(true)}
-          />
-        </Animated.View>
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1.15}
+                rightFlex={1}
+                left={scheduleSection}
+                right={
+                  <View style={styles.colStack}>
+                    {expensesSection}
+                    {overviewSection}
+                  </View>
+                }
+              />
 
-        {/* 5. Today's Schedule Section (Manage link, empty state card with script watermark & Create Task button) */}
-        <Animated.View
-          style={{
-            opacity: fadeSchedule,
-            transform: [{ translateY: slideSchedule }],
-          }}
-        >
-          <TodayScheduleSection
-            items={scheduleItems}
-            onPressManage={() => navigation.navigate('Tasks')}
-            onPressCreateTask={() => {
-              setEditingTask(null);
-              setShowTaskModal(true);
-            }}
-            onPressItem={handleScheduleItemPress}
-            onDeleteItem={handleScheduleItemDelete}
-            onToggleTask={toggleTask}
-          />
-        </Animated.View>
-      </Animated.ScrollView>
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1}
+                rightFlex={1}
+                left={progressChartSection}
+                right={quickNotesSection}
+              />
 
-      {/* Floating Action Button */}
-      <FloatingActionButton
-        ref={fabRef}
-        onPress={() => setShowQuickModal(true)}
-        onLayout={() => {
-          fabRef.current?.measureInWindow((x, y, width, height) => {
-            if (width > 0 && height > 0) registerTarget('fab', { x, y, width, height });
-          });
-        }}
-      />
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1}
+                rightFlex={1}
+                left={deadlinesSection}
+                right={urlsSection}
+              />
+            </>
+          ) : layout.isTabletPortrait ? (
+            <>
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1.15}
+                rightFlex={1}
+                left={focusSection}
+                right={calendarSection}
+              />
+              {quickActionsSection}
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1}
+                rightFlex={1}
+                left={scheduleSection}
+                right={expensesSection}
+              />
+              {overviewSection}
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1}
+                rightFlex={1}
+                left={progressChartSection}
+                right={quickNotesSection}
+              />
+              <ResponsiveDashboardGrid
+                isTwoColumn
+                leftFlex={1}
+                rightFlex={1}
+                left={deadlinesSection}
+                right={urlsSection}
+              />
+            </>
+          ) : (
+            <>
+              {focusSection}
+              {quickActionsSection}
+              {scheduleSection}
+              {calendarSection}
+              {expensesSection}
+              {overviewSection}
+              {progressChartSection}
+              {quickNotesSection}
+              {deadlinesSection}
+              {urlsSection}
+            </>
+          )}
+        </View>
+      </ScrollView>
 
-      {/* Quick Search Modal */}
-      <QuickSearchModal
-        visible={showSearchModal}
-        onClose={() => setShowSearchModal(false)}
-        tasks={tasks}
-        events={events}
-        onSelectTask={task => {
-          setSelectedTask(task);
-          setShowTaskDetails(true);
-        }}
-        onSelectEvent={event => {
-          setSelectedEvent(event);
-          setShowEventDetails(true);
-        }}
-      />
-
-      {/* Quick Action Matrix Modal */}
-      <QuickCreateModal
-        visible={showQuickModal}
-        onClose={() => setShowQuickModal(false)}
-        onSelectTask={() => {
-          setEditingTask(null);
-          setShowTaskModal(true);
-        }}
-        onSelectEvent={() => {
-          setEditingEvent(null);
-          setShowEventModal(true);
-        }}
-        onSelectExpense={() => setShowExpenseModal(true)}
-        onSelectUrl={() => setShowUrlModal(true)}
-        onSelectNote={() => setShowNoteModal(true)}
-      />
-
-      {/* Creation Modals */}
+      {/* Modals */}
       <TaskFormModal
         visible={showTaskModal}
         initialTask={editingTask}
+        initialReminderEnabled={taskModalReminderDefault}
         onClose={() => {
           setShowTaskModal(false);
           setEditingTask(null);
+          setTaskModalReminderDefault(false);
         }}
-        onSave={data => {
-          if (editingTask) {
-            updateTask({ ...editingTask, ...data });
-          } else {
-            addTask(data);
-          }
+        onSave={(data) => {
+          if (editingTask) updateTask({ ...editingTask, ...data });
+          else addTask(data);
         }}
         onDelete={() => {
           if (editingTask) confirmDeleteTask(editingTask);
@@ -512,16 +679,14 @@ export const DashboardScreen: React.FC = () => {
       <EventFormModal
         visible={showEventModal}
         initialEvent={editingEvent}
+        defaultDate={selectedCalendarDate}
         onClose={() => {
           setShowEventModal(false);
           setEditingEvent(null);
         }}
-        onSave={data => {
-          if (editingEvent) {
-            updateEvent({ ...editingEvent, ...data });
-          } else {
-            addEvent(data);
-          }
+        onSave={(data) => {
+          if (editingEvent) updateEvent({ ...editingEvent, ...data });
+          else addEvent(data);
         }}
         onDelete={() => {
           if (editingEvent) confirmDeleteEvent(editingEvent);
@@ -534,19 +699,24 @@ export const DashboardScreen: React.FC = () => {
         onSave={addExpense}
       />
 
-      <UrlFormModal
-        visible={showUrlModal}
-        onClose={() => setShowUrlModal(false)}
-        onSave={addUrl}
-      />
-
       <NoteFormModal
         visible={showNoteModal}
-        onClose={() => setShowNoteModal(false)}
-        onSave={addNote}
+        initialNote={editingNote}
+        onClose={() => {
+          setShowNoteModal(false);
+          setEditingNote(null);
+        }}
+        onSave={(data) => {
+          if (editingNote) updateNote({ ...editingNote, ...data });
+          else addNote(data);
+        }}
+        onDelete={(id) => {
+          deleteNote(id);
+          setShowNoteModal(false);
+          setEditingNote(null);
+        }}
       />
 
-      {/* Event Details Modal */}
       <EventDetailsModal
         visible={showEventDetails}
         event={selectedEvent}
@@ -554,20 +724,17 @@ export const DashboardScreen: React.FC = () => {
           setShowEventDetails(false);
           setSelectedEvent(null);
         }}
-        onEdit={event => {
+        onEdit={(event) => {
           setShowEventDetails(false);
           setSelectedEvent(null);
           setEditingEvent(event);
           setShowEventModal(true);
         }}
         onDelete={() => {
-          if (selectedEvent) {
-            confirmDeleteEvent(selectedEvent);
-          }
+          if (selectedEvent) confirmDeleteEvent(selectedEvent);
         }}
       />
 
-      {/* Task Details Modal */}
       <TaskDetailsModal
         visible={showTaskDetails}
         task={selectedTask}
@@ -575,26 +742,44 @@ export const DashboardScreen: React.FC = () => {
           setShowTaskDetails(false);
           setSelectedTask(null);
         }}
-        onEdit={task => {
+        onEdit={(task) => {
           setShowTaskDetails(false);
           setSelectedTask(null);
           setEditingTask(task);
           setShowTaskModal(true);
         }}
         onDelete={() => {
-          if (selectedTask) {
-            confirmDeleteTask(selectedTask);
-          }
+          if (selectedTask) confirmDeleteTask(selectedTask);
         }}
-        onToggleComplete={id => {
+        onToggleComplete={(id) => {
           toggleTask(id);
-          if (selectedTask && selectedTask.id === id) {
+          if (selectedTask?.id === id) {
             setSelectedTask({ ...selectedTask, completed: !selectedTask.completed });
           }
         }}
       />
 
-      {/* Custom Alert Modal */}
+      <NoteDetailsModal
+        visible={showNoteDetails}
+        note={selectedNote}
+        onClose={() => {
+          setShowNoteDetails(false);
+          setSelectedNote(null);
+        }}
+        onEdit={(note) => {
+          setShowNoteDetails(false);
+          setSelectedNote(null);
+          setEditingNote(note);
+          setShowNoteModal(true);
+        }}
+        onDelete={(id) => {
+          deleteNote(id);
+          setShowNoteDetails(false);
+          setSelectedNote(null);
+        }}
+        onTogglePin={togglePinNote}
+      />
+
       <CustomAlertModal
         visible={alertConfig.visible}
         title={alertConfig.title}
@@ -602,14 +787,8 @@ export const DashboardScreen: React.FC = () => {
         icon={alertConfig.icon}
         iconColor={alertConfig.iconColor}
         buttons={alertConfig.buttons}
-        onClose={() => setAlertConfig(prev => ({ ...prev, visible: false }))}
+        onClose={() => setAlertConfig((prev) => ({ ...prev, visible: false }))}
       />
-    </PageContainer>
+    </AnimatedPage>
   );
 };
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: 90,
-  },
-});

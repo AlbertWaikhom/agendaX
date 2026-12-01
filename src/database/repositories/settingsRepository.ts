@@ -38,7 +38,26 @@ export const SettingsRepository = {
             ? settingsMap.badgeCountEnabled
             : defaultSettings.badgeCountEnabled,
         currencySymbol: settingsMap.currencySymbol || defaultSettings.currencySymbol,
+        monthlyBudget:
+          typeof settingsMap.monthlyBudget === 'number' && settingsMap.monthlyBudget > 0
+            ? settingsMap.monthlyBudget
+            : undefined,
+        sidebarCollapsed:
+          settingsMap.sidebarCollapsed !== undefined
+            ? Boolean(settingsMap.sidebarCollapsed)
+            : undefined,
+        preferredTaskView:
+          settingsMap.preferredTaskView === 'list' ||
+          settingsMap.preferredTaskView === 'kanban' ||
+          settingsMap.preferredTaskView === 'calendar'
+            ? settingsMap.preferredTaskView
+            : undefined,
+        reminderSound: settingsMap.reminderSound || undefined,
         security: settingsMap.security || undefined,
+        hasCompletedTour:
+          settingsMap.hasCompletedTour !== undefined
+            ? settingsMap.hasCompletedTour
+            : defaultSettings.hasCompletedTour,
       };
     } catch (e) {
       console.error('[SettingsRepository] Error reading settings:', e);

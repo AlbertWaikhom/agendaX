@@ -1,32 +1,40 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { useColorScheme } from 'react-native';
 import { ThemeMode } from '../types';
 import { ThemePalettes, ThemeColors } from '../constants/theme';
+import { darkTheme, lightTheme, SemanticTheme } from '../theme';
 import { SettingsRepository } from '../database/repositories/settingsRepository';
 import { Storage, STORAGE_KEYS } from '../storage/asyncStorage';
 
 interface ThemeContextValue {
   theme: ThemeMode;
+  resolvedMode: 'light' | 'dark';
   colors: ThemeColors;
+  semantic: SemanticTheme;
   setTheme: (newTheme: ThemeMode) => Promise<void>;
+  toggleLightDark: () => Promise<void>;
   isDark: boolean;
 }
+
+const VALID_MODES: ThemeMode[] = ['light', 'dark', 'system', 'cyber', 'sunset'];
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<ThemeMode>('dark');
+  const systemScheme = useColorScheme();
+  const [theme, setThemeState] = useState<ThemeMode>('light');
 
   useEffect(() => {
     const loadTheme = async () => {
       try {
         const sqliteSettings = await SettingsRepository.getSettings();
-        if (sqliteSettings?.theme && ThemePalettes[sqliteSettings.theme]) {
+        if (sqliteSettings?.theme && VALID_MODES.includes(sqliteSettings.theme)) {
           setThemeState(sqliteSettings.theme);
           return;
         }
 
         const savedSettings = await Storage.getItem<any>(STORAGE_KEYS.SETTINGS, null);
-        if (savedSettings && savedSettings.theme && ThemePalettes[savedSettings.theme as ThemeMode]) {
+        if (savedSettings?.theme && VALID_MODES.includes(savedSettings.theme)) {
           setThemeState(savedSettings.theme as ThemeMode);
         }
       } catch (err) {
@@ -50,11 +58,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const colors = ThemePalettes[theme] || ThemePalettes.dark;
-  const isDark = theme !== 'light';
+  const resolvedPaletteKey: Exclude<ThemeMode, 'system'> = useMemo(() => {
+    if (theme === 'system') {
+      return systemScheme === 'dark' ? 'dark' : 'light';
+    }
+    return theme;
+  }, [systemScheme, theme]);
+
+  const isDark = resolvedPaletteKey !== 'light';
+  const resolvedMode: 'light' | 'dark' = isDark ? 'dark' : 'light';
+  const colors = ThemePalettes[resolvedPaletteKey] || ThemePalettes.light;
+  const semantic = isDark ? darkTheme : lightTheme;
+
+  const toggleLightDark = async () => {
+    await setTheme(isDark ? 'light' : 'dark');
+  };
 
   return (
-    <ThemeContext.Provider value={{ theme, colors, setTheme, isDark }}>
+    <ThemeContext.Provider
+      value={{ theme, resolvedMode, colors, semantic, setTheme, toggleLightDark, isDark }}
+    >
       {children}
     </ThemeContext.Provider>
   );
@@ -64,10 +87,13 @@ export const useTheme = (): ThemeContextValue => {
   const context = useContext(ThemeContext);
   if (!context) {
     return {
-      theme: 'dark',
-      colors: ThemePalettes.dark,
-      setTheme: async () => { },
-      isDark: true,
+      theme: 'light',
+      resolvedMode: 'light',
+      colors: ThemePalettes.light,
+      semantic: lightTheme,
+      setTheme: async () => {},
+      toggleLightDark: async () => {},
+      isDark: false,
     };
   }
   return context;

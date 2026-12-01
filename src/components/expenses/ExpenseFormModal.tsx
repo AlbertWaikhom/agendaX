@@ -91,7 +91,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       setAmount(String(expense.amount));
       setCategory(expense.category);
       setDate(expense.date);
-      setPaymentMethod(expense.paymentMethod || 'Card');
+      setPaymentMethod((expense.paymentMethod as PaymentMethod) || 'Card');
       setNotes(expense.notes || '');
       setTransactionId(expense.transactionId || '');
       setReceiptUri(expense.receiptUri);

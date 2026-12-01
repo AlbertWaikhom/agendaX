@@ -26,11 +26,11 @@ export const AboutModal: React.FC<AboutModalProps> = ({ visible, onClose }) => {
           style={styles.logoImage}
           resizeMode="contain"
         />
-        <Text style={[styles.tagline, { color: colors.primaryLight }]}>Plan. Track. Achieve.</Text>
-        <Text style={[styles.version, { color: colors.textMuted }]}>Version 1.03 • Production Release (Dynamic Scenic & SQLite Edition)</Text>
+        <Text style={[styles.tagline, { color: colors.primaryLight }]}>Plan. Organize. Track.</Text>
+        <Text style={[styles.version, { color: colors.textMuted }]}>Version 1.04 • Production Release (Unified Workspace, Finance, Notebook & ZIP Vault)</Text>
       </View>
 
-      {/* What's New in v1.03 */}
+      {/* What's New in v1.04 */}
       <View
         style={[
           styles.card,
@@ -42,7 +42,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ visible, onClose }) => {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <Ionicons name="sparkles" size={20} color={colors.primaryLight} />
-          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>What's New in v1.03</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>What's New in v1.04</Text>
         </View>
 
         <View style={styles.bulletRow}>
@@ -100,15 +100,15 @@ export const AboutModal: React.FC<AboutModalProps> = ({ visible, onClose }) => {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
           <Ionicons name="logo-android" size={22} color={colors.accentEmerald} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Offline Standalone APK (v1.03)</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Offline Standalone APK (v1.04)</Text>
             <Text style={{ fontSize: 11, color: colors.textMuted }}>Direct high-speed repository download (~90 MB)</Text>
           </View>
         </View>
 
         <Button
-          title="Download APK v1.03"
+          title="Download APK v1.04"
           icon="download-outline"
-          onPress={() => handleOpenLink('https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.03.apk')}
+          onPress={() => handleOpenLink('https://github.com/AlbertWaikhom/agendaX/raw/main/agendaX-v1.04.apk')}
           style={{ marginTop: 6 }}
         />
       </View>

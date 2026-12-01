@@ -18,36 +18,44 @@ interface ThemeOption {
 
 export const THEME_OPTIONS: ThemeOption[] = [
   {
+    id: 'light',
+    name: 'AgendaX Daylight',
+    description: 'Clean white & pastel blue-grey workspace with indigo, royal blue, and emerald accents',
+    bg: '#F0F4FA',
+    accent: '#635BDB',
+    previewCard: '#FFFFFF',
+  },
+  {
+    id: 'dark',
+    name: 'Midnight Navy',
+    description: 'Refined deep navy dark mode built on the unified semantic palette',
+    bg: '#0E1525',
+    accent: '#7C74F2',
+    previewCard: '#172033',
+  },
+  {
+    id: 'system',
+    name: 'System Default',
+    description: 'Automatically matches your device Light or Dark appearance preference',
+    bg: '#E2E8F0',
+    accent: '#4379DE',
+    previewCard: '#172033',
+  },
+  {
     id: 'sunset',
-    name: 'Sunset Amber',
-    description: 'Warm obsidian dark mode with glowing molten amber specular refraction',
+    name: 'Sunset Amber Dark',
+    description: 'Warm obsidian dark mode paired with glowing amber & indigo contrast',
     bg: '#0D0806',
     accent: '#F97316',
     previewCard: '#20140F',
   },
   {
-    id: 'dark',
-    name: 'Liquid Dark',
-    description: 'Deep midnight obsidian with crisp indigo accents and glass specular highlights',
-    bg: '#070A12',
-    accent: '#6366F1',
-    previewCard: '#111827',
-  },
-  {
     id: 'cyber',
-    name: 'Cyber Neon',
-    description: 'Futuristic dark glass with luminous electric cyan and neon glow',
+    name: 'Cyber Indigo Dark',
+    description: 'Deep twilight dark surfaces with electric cyan & violet accents',
     bg: '#040711',
     accent: '#06B6D4',
     previewCard: '#0B132B',
-  },
-  {
-    id: 'light',
-    name: 'Crystal Light',
-    description: 'Ultra-clean luminous white glass with vivid sapphire contrast',
-    bg: '#F8FAFC',
-    accent: '#4F46E5',
-    previewCard: '#FFFFFF',
   },
 ];
 
@@ -64,7 +72,7 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
   currentTheme,
   onSelectTheme,
 }) => {
-  const { colors } = useTheme();
+  const { colors, semantic } = useTheme();
 
   const handleSelect = (themeId: ThemeMode) => {
     Haptics.selectionAsync().catch(() => {});
@@ -74,8 +82,8 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
 
   return (
     <ModalWrapper visible={visible} onClose={onClose} title="Choose App Theme">
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Select an AgendaX Liquid Effect theme to customize your workspace appearance and specular glass glow.
+      <Text style={[styles.subtitle, { color: semantic.textSecondary }]}>
+        Customize how AgendaX looks across your tablet, desktop, and mobile workspace.
       </Text>
 
       <ScrollView showsVerticalScrollIndicator={false} style={styles.themesList}>
@@ -89,20 +97,19 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
               style={[
                 styles.themeOptionCard,
                 {
-                  backgroundColor: colors.surface,
-                  borderColor: isSelected ? opt.accent : colors.border,
+                  backgroundColor: semantic.surface,
+                  borderColor: isSelected ? opt.accent : semantic.border,
                   borderWidth: isSelected ? 2 : 1,
                 },
                 isSelected && {
                   shadowColor: opt.accent,
                   shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.35,
+                  shadowOpacity: 0.2,
                   shadowRadius: 10,
-                  elevation: 6,
+                  elevation: 4,
                 },
               ]}
             >
-              {/* Theme Color Palette Preview Box */}
               <View style={[styles.previewSquare, { backgroundColor: opt.bg, borderColor: `${opt.accent}60`, borderWidth: 1.5 }]}>
                 <View style={[styles.colorOrb, { backgroundColor: opt.accent }]} />
                 <View style={[styles.innerMiniCard, { backgroundColor: opt.previewCard, borderColor: `${opt.accent}40`, borderWidth: 1 }]}>
@@ -111,22 +118,20 @@ export const ThemeSelectorModal: React.FC<ThemeSelectorModalProps> = ({
                 </View>
               </View>
 
-              {/* Theme Details */}
               <View style={styles.themeInfo}>
                 <View style={styles.nameRow}>
-                  <Text style={[styles.themeName, { color: colors.text }]}>{opt.name}</Text>
+                  <Text style={[styles.themeName, { color: semantic.textPrimary }]}>{opt.name}</Text>
                   {isSelected && (
-                    <View style={[styles.activePill, { backgroundColor: `${opt.accent}25`, borderColor: opt.accent }]}>
+                    <View style={[styles.activePill, { backgroundColor: `${opt.accent}20`, borderColor: opt.accent }]}>
                       <Ionicons name="checkmark-circle" size={13} color={opt.accent} />
                       <Text style={[styles.activePillText, { color: opt.accent }]}>Active</Text>
                     </View>
                   )}
                 </View>
 
-                <Text style={[styles.themeDesc, { color: colors.textMuted }]}>{opt.description}</Text>
+                <Text style={[styles.themeDesc, { color: semantic.textSecondary }]}>{opt.description}</Text>
               </View>
 
-              {/* Radio Indicator */}
               <View
                 style={[
                   styles.radioOuter,
@@ -160,78 +165,76 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: BorderRadius.xl,
     marginBottom: Spacing.md,
+    gap: 14,
   },
   previewSquare: {
-    width: 58,
-    height: 58,
-    borderRadius: BorderRadius.lg,
-    alignItems: 'center',
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    padding: 8,
     justifyContent: 'center',
-    marginRight: Spacing.md,
-    overflow: 'hidden',
+    alignItems: 'center',
     position: 'relative',
+    overflow: 'hidden',
   },
   colorOrb: {
     position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    opacity: 0.8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    top: -10,
+    right: -10,
+    opacity: 0.65,
   },
   innerMiniCard: {
-    width: 38,
-    height: 38,
-    borderRadius: BorderRadius.sm,
-    padding: 4,
+    width: '100%',
+    height: '100%',
+    borderRadius: 10,
+    padding: 6,
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
   },
   miniLine: {
-    width: '70%',
-    height: 4,
-    borderRadius: 2,
+    width: '80%',
+    height: 5,
+    borderRadius: 3,
   },
   miniLineSub: {
-    width: '45%',
-    height: 3,
+    width: '55%',
+    height: 4,
     borderRadius: 2,
   },
   themeInfo: {
     flex: 1,
-    marginRight: Spacing.sm,
+    gap: 4,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 3,
+    flexWrap: 'wrap',
   },
   themeName: {
     fontFamily: Typography.fontFamily,
-    fontSize: Typography.fontSize.md,
-    fontWeight: Typography.fontWeight.bold,
-    letterSpacing: -0.2,
+    fontSize: 15,
+    fontWeight: '700',
   },
   activePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: BorderRadius.full,
+    borderRadius: 8,
     borderWidth: 1,
+    gap: 3,
   },
   activePillText: {
-    fontFamily: Typography.fontFamily,
     fontSize: 10,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: '700',
   },
   themeDesc: {
     fontFamily: Typography.fontFamily,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
   },
   radioOuter: {
@@ -243,8 +246,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
   },
 });

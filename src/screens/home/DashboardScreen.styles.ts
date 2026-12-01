@@ -1,375 +1,65 @@
 import { StyleSheet } from 'react-native';
-import { ThemeColors, Typography, BorderRadius, Spacing } from '../../constants/theme';
+import { ResponsiveLayoutInfo } from '../../hooks/useResponsiveLayout';
 
-export const createDashboardStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    scrollContent: {
-      paddingBottom: Spacing.xxxl + 20,
-    },
+export const createDashboardStyles = (layout: ResponsiveLayoutInfo) => {
+  const { isCompactMobile, isLargeMobile, isMobile, isTabletPortrait, isDesktop } = layout;
 
-    // Top Hero Header
-    topHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: Spacing.md,
-      marginBottom: Spacing.xs,
-    },
-    greetingContainer: {
+  const horizontalPad = isCompactMobile
+    ? 14
+    : isLargeMobile
+      ? 18
+      : isTabletPortrait
+        ? 20
+        : isDesktop
+          ? 28
+          : 22;
+
+  const sectionGap = isMobile ? 14 : 16;
+
+  return StyleSheet.create({
+    root: {
       flex: 1,
-      marginRight: Spacing.md,
     },
-    dateBadge: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 11,
-      fontWeight: '700',
-      color: colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      marginBottom: 3,
-    },
-    greetingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    greetingText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 24,
-      fontWeight: Typography.fontWeight.heavy,
-      color: colors.text,
-      letterSpacing: -0.6,
-    },
-    greetingEmoji: {
-      fontSize: 22,
-      marginLeft: 6,
-    },
-    workspaceIdBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      marginTop: 4,
-      alignSelf: 'flex-start',
-      backgroundColor: `${colors.primary}15`,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: BorderRadius.full,
-      borderWidth: 1,
-      borderColor: `${colors.primary}30`,
-    },
-    workspaceIdText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 11,
-      color: colors.primaryLight,
-      fontWeight: Typography.fontWeight.bold,
-      letterSpacing: 0.3,
-    },
-    headerRight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    glassIconBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: BorderRadius.lg,
-      backgroundColor: colors.glassCard,
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      borderTopColor: colors.glassSpecular,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2,
-      shadowRadius: 8,
-      elevation: 4,
-    },
-    notifBadge: {
-      position: 'absolute',
-      top: -3,
-      right: -3,
-      backgroundColor: colors.accentPink,
-      borderRadius: 10,
-      minWidth: 18,
-      height: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 4,
-      borderWidth: 2,
-      borderColor: colors.background,
-    },
-    notifBadgeText: {
-      fontFamily: Typography.fontFamily,
-      color: '#FFFFFF',
-      fontSize: 10,
-      fontWeight: '800',
-    },
-    avatarCircle: {
-      width: 44,
-      height: 44,
-      borderRadius: BorderRadius.lg,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1.5,
-      borderColor: colors.glassBorderHighlight,
-      shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.35,
-      shadowRadius: 10,
-      elevation: 6,
-      overflow: 'hidden',
-    },
-    avatarImage: {
+    scrollContent: {
+      paddingHorizontal: horizontalPad,
+      paddingTop: 16,
+      paddingBottom: isMobile ? 28 : 36,
       width: '100%',
-      height: '100%',
-      borderRadius: BorderRadius.lg,
     },
-    avatarText: {
-      fontFamily: Typography.fontFamily,
-      color: '#FFFFFF',
-      fontSize: Typography.fontSize.lg,
-      fontWeight: Typography.fontWeight.bold,
+    stage: {
+      width: '100%',
+      maxWidth: 1400,
+      alignSelf: 'center',
+      gap: sectionGap,
+      minWidth: 0,
     },
-
-    // 2x2 Bento Summary Grid
-    summaryGrid: {
+    statGridRow4: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: 12,
+      width: '100%',
+      minWidth: 0,
+    },
+    statCardQuarter: {
+      flex: 1,
+      minWidth: 0,
+    },
+    statGrid2x2: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'space-between',
-      gap: 12,
-      marginTop: Spacing.sm,
-      marginBottom: Spacing.md,
+      rowGap: 10,
+      columnGap: 10,
+      width: '100%',
+      minWidth: 0,
     },
-    bentoItem: {
-      width: '48%',
+    statCardHalf: {
+      width: '48.4%',
+      minWidth: 0,
     },
-
-    // Spotlight Focus Card
-    spotlightCard: {
-      borderRadius: BorderRadius.xl,
-      padding: Spacing.md + 2,
-      borderWidth: 1,
-      marginBottom: Spacing.md,
-      shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.25,
-      shadowRadius: 14,
-      elevation: 5,
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    spotlightHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: Spacing.sm,
-    },
-    spotlightTag: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: BorderRadius.full,
-    },
-    spotlightTagText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 10,
-      fontWeight: '800',
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    },
-    spotlightTitle: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.md + 1,
-      fontWeight: Typography.fontWeight.heavy,
-      color: colors.text,
-      marginBottom: 4,
-      letterSpacing: -0.2,
-    },
-    spotlightSub: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.xs,
-      color: colors.textSecondary,
-      marginBottom: Spacing.sm,
-    },
-    spotlightMetaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      marginTop: 2,
-    },
-    spotlightMetaItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    spotlightMetaText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 11,
-      fontWeight: Typography.fontWeight.semibold,
-      color: colors.textMuted,
-    },
-
-    // Liquid Glass Daily Progress Card
-    progressCard: {
-      backgroundColor: colors.glassCard,
-      borderRadius: BorderRadius.xl,
-      padding: Spacing.md + 2,
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      borderTopColor: colors.glassSpecular,
-      marginBottom: Spacing.md,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.18,
-      shadowRadius: 12,
-      elevation: 4,
-    },
-    progressHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: Spacing.xs,
-    },
-    progressTitleGroup: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    progressTitle: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.sm,
-      fontWeight: Typography.fontWeight.bold,
-      color: colors.text,
-    },
-    progressPercentageTag: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: BorderRadius.full,
-      backgroundColor: `${colors.primary}25`,
-      borderWidth: 1,
-      borderColor: `${colors.primary}40`,
-    },
-    progressPercentageText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 11,
-      fontWeight: Typography.fontWeight.heavy,
-      color: colors.primaryLight,
-    },
-    progressSubtextRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: Spacing.sm,
-    },
-    progressSubtext: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.xs,
-      color: colors.textMuted,
-    },
-    statusBadge: {
-      fontFamily: Typography.fontFamily,
-      fontSize: 10,
-      fontWeight: '700',
-      color: colors.primaryLight,
-    },
-    progressBarBg: {
-      height: 7,
-      borderRadius: 4,
-      backgroundColor: colors.surfaceHighlight,
-      overflow: 'hidden',
-    },
-    progressBarFill: {
-      height: '100%',
-      borderRadius: 4,
-      backgroundColor: colors.primary,
-    },
-
-    // Quick Actions Bar
-    quickActionsSection: {
-      marginBottom: Spacing.lg,
-    },
-    quickActionsScroll: {
-      paddingVertical: 4,
-    },
-    quickActionChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 7,
-      paddingHorizontal: 13,
-      paddingVertical: 9,
-      borderRadius: BorderRadius.xl,
-      backgroundColor: colors.glassCard,
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      borderTopColor: colors.glassSpecular,
-      marginRight: 9,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 6,
-      elevation: 3,
-    },
-    quickActionIconBox: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    quickActionText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.xs,
-      fontWeight: Typography.fontWeight.bold,
-      color: colors.text,
-    },
-
-    // Empty Schedule State
-    emptySchedule: {
-      backgroundColor: colors.glassCard,
-      borderRadius: BorderRadius.xl,
-      padding: Spacing.xl,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      borderTopColor: colors.glassSpecular,
-      marginBottom: Spacing.md,
-    },
-    emptyScheduleIcon: {
-      marginBottom: Spacing.sm,
-    },
-    emptyScheduleText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.md,
-      color: colors.text,
-      fontWeight: Typography.fontWeight.semibold,
-      textAlign: 'center',
-    },
-    emptyScheduleSub: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.xs,
-      color: colors.textMuted,
-      marginTop: 4,
-      textAlign: 'center',
-    },
-    emptyScheduleBtn: {
-      marginTop: Spacing.md,
-      paddingHorizontal: Spacing.lg,
-      paddingVertical: Spacing.sm,
-      borderRadius: BorderRadius.lg,
-      backgroundColor: colors.surfaceHighlight,
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    emptyScheduleBtnText: {
-      fontFamily: Typography.fontFamily,
-      fontSize: Typography.fontSize.xs,
-      fontWeight: Typography.fontWeight.bold,
-      color: colors.primaryLight,
+    colStack: {
+      gap: sectionGap,
+      minWidth: 0,
     },
   });
+};
